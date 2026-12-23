@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "tmp_app",
-    "slug": "tmp_app",
-    "version": "1.0.0",
+    "name": "Cwallet",
+    "slug": "cwallet",
+    "version": "5.6.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.cwallet.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

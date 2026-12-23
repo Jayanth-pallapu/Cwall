@@ -1,20 +1,33 @@
+import React, { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppStateProvider } from './src/context/AppStateContext';
+import { RootNavigator } from './src/navigation/RootNavigator';
+import { MiniAppOAuthSheet } from './src/components/MiniAppOAuthSheet';
+import { SplashOverlay } from './src/components/Animations';
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <AppStateProvider>
+          <NavigationContainer>
+            <StatusBar style="dark" />
+            <RootNavigator />
+            <MiniAppOAuthSheet />
+            {showSplash && <SplashOverlay onFinish={() => setShowSplash(false)} />}
+          </NavigationContainer>
+        </AppStateProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  root: { flex: 1 },
 });
