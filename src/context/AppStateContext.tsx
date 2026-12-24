@@ -77,7 +77,7 @@ const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [balanceHidden, setBalanceHidden] = useState(false);
-  const [totalBalanceUsd, setTotalBalanceUsd] = useState(1.43);
+  const [totalBalanceUsd, setTotalBalanceUsd] = useState(50042.48);
   const [portfolioAssets, setPortfolioAssets] = useState<PortfolioAsset[]>(PORTFOLIO_ASSETS);
   const [transactions, setTransactions] = useState<TransactionItem[]>(TRANSACTIONS_LIST);
   const [perpsPositions, setPerpsPositions] = useState<any[]>([]);

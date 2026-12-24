@@ -1,93 +1,270 @@
-import { Platform } from 'react-native';
+import { fetchLivePrices } from './markets';
+import { supabaseClient } from './supabase';
 
-const getBaseUrl = () => {
-  if (process.env.EXPO_PUBLIC_API_BASE_URL) {
-    return process.env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '');
-  }
-  if (Platform.OS === 'web') {
-    return '';
-  }
-  return 'http://localhost:3000';
+const ASSET_META: Record<string, { name: string; color: string }> = {
+  USDT: { name: 'Tether', color: '#26A17B' },
+  DOGE: { name: 'Dogecoin', color: '#C2A633' },
+  SOL: { name: 'Solana', color: '#141414' },
+  ETH: { name: 'Ethereum', color: '#627EEA' },
+  BNB: { name: 'BNB', color: '#F3BA2F' },
+  TRX: { name: 'TRON', color: '#EF0027' },
+  BTC: { name: 'Bitcoin', color: '#F7931A' },
+  USDC: { name: 'USD Coin', color: '#2775CA' },
+  NVDAx: { name: 'NVIDIA xStock', color: '#76B900' },
+  PUMPFUN: { name: 'PumpFun', color: '#10B981' },
 };
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${getBaseUrl()}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {}),
-    },
-    ...options,
-  });
-  const json = await res.json();
-  if (!res.ok || json.ok === false) {
-    throw new Error(json.error || `Request failed: ${res.status}`);
+function requireSupabase() {
+  if (!supabaseClient) {
+    throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY');
   }
-  return json as T;
+  return supabaseClient;
 }
 
 export const api = {
-  getWalletSummary: (uid: string) =>
-    request<{ ok: boolean; totalBalanceUsd: number; assets: any[] }>(`/api/wallet/summary?uid=${uid}`),
+  getWalletSummary: async (uid: string) => {
+    const supabase = requireSupabase();
+    const numUid = Number(uid);
 
-  sendTransfer: (payload: { uid: string; recipient: string; asset: string; amount: number }) =>
-    request<{ ok: boolean; result: any }>('/api/wallet/send', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    const [{ data: balances, error }, prices] = await Promise.all([
+      supabase.from('wallet_balances').select('asset_symbol, available, locked').eq('user_id', numUid),
+      fetchLivePrices(),
+    ]);
 
-  creditDeposit: (payload: { uid: string; asset: string; amount: number; category?: string }) =>
-    request<{ ok: boolean; result: any }>('/api/wallet/deposit', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    if (error) throw new Error(error.message);
 
-  getTransactions: (uid: string, category?: string) =>
-    request<{ ok: boolean; transactions: any[] }>(
-      `/api/transactions?uid=${uid}${category ? `&category=${encodeURIComponent(category)}` : ''}`
-    ),
+    let totalBalanceUsd = 0;
+    const assets = (balances || []).map((row) => {
+      const symbol = row.asset_symbol;
+      const avail = Number(row.available || 0);
+      const quote = prices[symbol] || { price: 1, change24h: 0 };
+      const usdVal = avail * quote.price;
+      totalBalanceUsd += usdVal;
 
-  executeSwap: (payload: { uid: string; payAsset: string; receiveAsset: string; payAmount: number }) =>
-    request<{ ok: boolean; receiveAmount: number }>('/api/trade/swap', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+      const meta = ASSET_META[symbol] || { name: symbol, color: '#374151' };
+      return {
+        symbol,
+        name: meta.name,
+        color: meta.color,
+        available: avail,
+        locked: Number(row.locked || 0),
+        unitPrice: `$${quote.price < 1 ? quote.price.toFixed(4) : quote.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`,
+        balance: `${avail < 0.00001 && avail > 0 ? '<0.000001' : avail.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${symbol}`,
+        usdValue: `$${usdVal < 0.01 && usdVal > 0 ? '0.01' : usdVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        change24h: `${quote.change24h >= 0 ? '+' : ''}${quote.change24h.toFixed(2)}%`,
+        isPositive: quote.change24h >= 0,
+      };
+    });
 
-  getPerpsPositions: (uid: string) =>
-    request<{ ok: boolean; positions: any[] }>(`/api/trade/perps?uid=${uid}`),
+    return { ok: true, totalBalanceUsd, assets };
+  },
 
-  placePerpsOrder: (payload: {
+  sendTransfer: async (payload: { uid: string; recipient: string; asset: string; amount: number }) => {
+    const supabase = requireSupabase();
+    const numAmount = Number(payload.amount);
+    if (!payload.recipient || !numAmount || numAmount <= 0) {
+      throw new Error('Valid recipient and positive amount required');
+    }
+
+    const { data, error } = await supabase.rpc('rpc_execute_transfer', {
+      p_sender_uid: Number(payload.uid),
+      p_recipient: String(payload.recipient),
+      p_asset: String(payload.asset || 'USDT'),
+      p_amount: numAmount,
+      p_idempotency_key: `${payload.uid}-${Date.now()}`,
+    });
+
+    if (error) throw new Error(error.message);
+    return { ok: true, result: data };
+  },
+
+  creditDeposit: async (payload: { uid: string; asset: string; amount: number; category?: string }) => {
+    const supabase = requireSupabase();
+    const numAmount = Number(payload.amount);
+    if (!numAmount || numAmount <= 0) {
+      throw new Error('Positive amount required');
+    }
+
+    const { data, error } = await supabase.rpc('rpc_credit_deposit', {
+      p_uid: Number(payload.uid),
+      p_asset: String(payload.asset || 'USDT'),
+      p_amount: numAmount,
+      p_category: String(payload.category || 'Transfer'),
+    });
+
+    if (error) throw new Error(error.message);
+    return { ok: true, result: data };
+  },
+
+  getTransactions: async (uid: string, category?: string) => {
+    const supabase = requireSupabase();
+    let query = supabase
+      .from('ledger_entries')
+      .select('id, category, direction, title, subtitle, status, created_at')
+      .eq('user_id', Number(uid))
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (category) {
+      query = query.eq('category', category);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+
+    const transactions = (data || []).map((row) => {
+      const d = new Date(row.created_at);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return {
+        id: row.id,
+        category: row.category,
+        direction: row.direction,
+        title: row.title,
+        subtitle: row.subtitle,
+        date: `${mm}-${dd}`,
+      };
+    });
+
+    return { ok: true, transactions };
+  },
+
+  executeSwap: async (payload: { uid: string; payAsset: string; receiveAsset: string; payAmount: number }) => {
+    const supabase = requireSupabase();
+    const numPay = Number(payload.payAmount);
+    if (!numPay || numPay <= 0) {
+      throw new Error('Positive payAmount required');
+    }
+
+    const prices = await fetchLivePrices();
+    const payPrice = prices[payload.payAsset]?.price || 1;
+    const recvPrice = prices[payload.receiveAsset]?.price || 1;
+    const recvAmount = (numPay * payPrice) / recvPrice;
+
+    const { error } = await supabase.rpc('rpc_execute_swap', {
+      p_uid: Number(payload.uid),
+      p_pay_asset: String(payload.payAsset),
+      p_recv_asset: String(payload.receiveAsset),
+      p_pay_amount: numPay,
+      p_recv_amount: recvAmount,
+    });
+
+    if (error) throw new Error(error.message);
+    return { ok: true, receiveAmount: recvAmount };
+  },
+
+  getPerpsPositions: async (uid: string) => {
+    const supabase = requireSupabase();
+    const { data, error } = await supabase
+      .from('perps_positions')
+      .select('*')
+      .eq('user_id', Number(uid))
+      .eq('status', 'open')
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return { ok: true, positions: data || [] };
+  },
+
+  placePerpsOrder: async (payload: {
     uid: string;
     symbol: string;
     side: 'long' | 'short';
     amountUsdt: number;
     leverage: number;
-  }) =>
-    request<{ ok: boolean; position: any }>('/api/trade/perps', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => {
+    const supabase = requireSupabase();
+    const numUsdt = Number(payload.amountUsdt);
+    if (!numUsdt || numUsdt <= 0) {
+      throw new Error('Positive amountUsdt required');
+    }
 
-  placeSpotOrder: (payload: {
+    const prices = await fetchLivePrices();
+    const baseAsset = payload.symbol.replace(/USDT$/i, '');
+    const entryPrice = prices[baseAsset]?.price || 45224.6;
+
+    const { data, error } = await supabase.rpc('rpc_place_perps_order', {
+      p_uid: Number(payload.uid),
+      p_symbol: payload.symbol,
+      p_side: payload.side,
+      p_amount_usdt: numUsdt,
+      p_leverage: Number(payload.leverage || 1),
+      p_entry_price: entryPrice,
+    });
+
+    if (error) throw new Error(error.message);
+    return { ok: true, position: data };
+  },
+
+  placeSpotOrder: async (payload: {
     uid: string;
     marketType: 'Stocks' | 'Memes';
     symbol: string;
     side: 'Buy' | 'Sell';
     payAsset: string;
     payAmount: number;
-  }) =>
-    request<{ ok: boolean; order: any }>('/api/trade/spot', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => {
+    const supabase = requireSupabase();
+    const numPay = Number(payload.payAmount);
+    if (!numPay || numPay <= 0) {
+      throw new Error('Positive payAmount required');
+    }
 
-  getMarkets: () => request<{ ok: boolean; prices: Record<string, { price: number; change24h: number }> }>('/api/markets'),
+    const prices = await fetchLivePrices();
+    const unitPrice = prices[payload.symbol]?.price || 1;
 
-  getProfile: (uid: string) =>
-    request<{ ok: boolean; user: any; addressBook: any[]; authorizedApps: any[] }>(`/api/me/profile?uid=${uid}`),
+    const { data, error } = await supabase.rpc('rpc_place_spot_order', {
+      p_uid: Number(payload.uid),
+      p_market_type: payload.marketType,
+      p_symbol: payload.symbol,
+      p_side: payload.side,
+      p_pay_asset: payload.payAsset,
+      p_pay_amount: numPay,
+      p_price: unitPrice,
+    });
 
-  updateProfile: (payload: Record<string, unknown>) =>
-    request<{ ok: boolean }>('/api/me/profile', {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+    if (error) throw new Error(error.message);
+    return { ok: true, order: data };
+  },
+
+  getMarkets: async () => {
+    const prices = await fetchLivePrices();
+    return { ok: true, prices };
+  },
+
+  getProfile: async (uid: string) => {
+    const supabase = requireSupabase();
+    const numUid = Number(uid);
+    const [{ data: user, error: uErr }, { data: addresses }, { data: apps }] = await Promise.all([
+      supabase.from('users').select('*').eq('id', numUid).single(),
+      supabase.from('address_book').select('*').eq('user_id', numUid),
+      supabase.from('miniapp_oauth_grants').select('*').eq('user_id', numUid),
+    ]);
+
+    if (uErr) throw new Error(uErr.message);
+    return {
+      ok: true,
+      user,
+      addressBook: addresses || [],
+      authorizedApps: apps || [],
+    };
+  },
+
+  updateProfile: async (payload: Record<string, unknown>) => {
+    const supabase = requireSupabase();
+    const authorizeApp = payload.authorizeApp as { appId?: string; appName?: string } | undefined;
+
+    const { error } = await supabase.rpc('rpc_update_profile', {
+      p_uid: Number(payload.uid || 37368829),
+      p_local_currency: (payload.localCurrency as string) ?? null,
+      p_language: (payload.language as string) ?? null,
+      p_appearance: (payload.appearance as string) ?? null,
+      p_haptic_enabled: typeof payload.hapticEnabled === 'boolean' ? payload.hapticEnabled : null,
+      p_app_id: authorizeApp?.appId ?? null,
+      p_app_name: authorizeApp?.appName ?? null,
+    });
+
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  },
 };

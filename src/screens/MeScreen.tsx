@@ -54,7 +54,15 @@ export const MeScreen: React.FC = () => {
         <View style={styles.topBar}>
           <Text style={styles.meTitle}>Me</Text>
           <View style={{ flexDirection: 'row', gap: 16 }}>
-            <Ionicons name="headset-outline" size={20} color="#FFFFFF" />
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic();
+                navigation.navigate('SupportHelp');
+              }}
+              hitSlop={8}
+            >
+              <Ionicons name="headset-outline" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => navigation.navigate('ProfileSettings')}>
               <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
             </TouchableOpacity>

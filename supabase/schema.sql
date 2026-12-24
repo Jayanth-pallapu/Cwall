@@ -284,6 +284,232 @@ BEGIN
 END;
 $$;
 
+-- D. Atomic Perps Order
+CREATE OR REPLACE FUNCTION rpc_place_perps_order(
+    p_uid BIGINT,
+    p_symbol VARCHAR,
+    p_side VARCHAR,
+    p_amount_usdt NUMERIC,
+    p_leverage INT DEFAULT 1,
+    p_entry_price NUMERIC DEFAULT 45224.6
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_avail NUMERIC;
+    v_pos perps_positions%ROWTYPE;
+BEGIN
+    IF p_amount_usdt <= 0 THEN
+        RAISE EXCEPTION 'Positive amountUsdt required';
+    END IF;
+
+    IF p_side NOT IN ('long', 'short') THEN
+        RAISE EXCEPTION 'Invalid side: %', p_side;
+    END IF;
+
+    SELECT available INTO v_avail
+    FROM wallet_balances
+    WHERE user_id = p_uid AND asset_symbol = 'USDT'
+    FOR UPDATE;
+
+    IF v_avail IS NULL OR v_avail < p_amount_usdt THEN
+        RAISE EXCEPTION 'Insufficient USDT margin balance';
+    END IF;
+
+    UPDATE wallet_balances
+    SET available = available - p_amount_usdt, updated_at = NOW()
+    WHERE user_id = p_uid AND asset_symbol = 'USDT';
+
+    INSERT INTO perps_positions (user_id, symbol, side, leverage, size_usdt, entry_price, margin_used)
+    VALUES (p_uid, p_symbol, p_side, p_leverage, p_amount_usdt * p_leverage, p_entry_price, p_amount_usdt)
+    RETURNING * INTO v_pos;
+
+    INSERT INTO ledger_entries (user_id, asset_symbol, delta_available, category, direction, title, subtitle, status)
+    VALUES (
+        p_uid,
+        'USDT',
+        -p_amount_usdt,
+        'Finances',
+        'Send',
+        format('Perps %s', upper(p_side)),
+        format('Open %s %s USDT (%sx) Succeeded', p_symbol, p_amount_usdt, p_leverage),
+        'Succeeded'
+    );
+
+    RETURN to_jsonb(v_pos);
+END;
+$$;
+
+-- E. Atomic Spot Order (Stocks & Memes)
+CREATE OR REPLACE FUNCTION rpc_place_spot_order(
+    p_uid BIGINT,
+    p_market_type VARCHAR,
+    p_symbol VARCHAR,
+    p_side VARCHAR,
+    p_pay_asset VARCHAR,
+    p_pay_amount NUMERIC,
+    p_price NUMERIC
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_recv_amount NUMERIC;
+    v_order spot_orders%ROWTYPE;
+BEGIN
+    IF p_pay_amount <= 0 OR p_price <= 0 THEN
+        RAISE EXCEPTION 'Positive payAmount and price required';
+    END IF;
+
+    v_recv_amount := p_pay_amount / p_price;
+
+    IF p_side = 'Buy' THEN
+        PERFORM rpc_execute_swap(p_uid, p_pay_asset, p_symbol, p_pay_amount, v_recv_amount);
+    END IF;
+
+    INSERT INTO spot_orders (user_id, market_type, symbol, side, pay_asset, pay_amount, receive_amount, price)
+    VALUES (p_uid, p_market_type, p_symbol, p_side, p_pay_asset, p_pay_amount, v_recv_amount, p_price)
+    RETURNING * INTO v_order;
+
+    RETURN to_jsonb(v_order);
+END;
+$$;
+
+-- F. Atomic Luckybox Creation
+CREATE OR REPLACE FUNCTION rpc_create_luckybox(
+    p_uid BIGINT,
+    p_asset VARCHAR,
+    p_amount NUMERIC,
+    p_claim_count INT DEFAULT 1
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_code VARCHAR(24);
+    v_lb luckyboxes%ROWTYPE;
+BEGIN
+    IF p_amount <= 0 THEN
+        RAISE EXCEPTION 'Positive amount required';
+    END IF;
+
+    v_code := 'LB-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
+
+    PERFORM rpc_execute_transfer(
+        p_uid,
+        'luckybox:' || v_code,
+        p_asset,
+        p_amount,
+        'lb-' || v_code
+    );
+
+    INSERT INTO luckyboxes (sender_id, asset_symbol, total_amount, remaining_amount, claim_count, code)
+    VALUES (p_uid, p_asset, p_amount, p_amount, p_claim_count, v_code)
+    RETURNING * INTO v_lb;
+
+    RETURN to_jsonb(v_lb);
+END;
+$$;
+
+-- G. Profile & Mini-App OAuth Update
+CREATE OR REPLACE FUNCTION rpc_update_profile(
+    p_uid BIGINT,
+    p_local_currency VARCHAR DEFAULT NULL,
+    p_language VARCHAR DEFAULT NULL,
+    p_appearance VARCHAR DEFAULT NULL,
+    p_haptic_enabled BOOLEAN DEFAULT NULL,
+    p_app_id VARCHAR DEFAULT NULL,
+    p_app_name VARCHAR DEFAULT NULL
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE users
+    SET
+        local_currency = COALESCE(p_local_currency, local_currency),
+        language = COALESCE(p_language, language),
+        appearance = COALESCE(p_appearance, appearance),
+        haptic_enabled = COALESCE(p_haptic_enabled, haptic_enabled)
+    WHERE id = p_uid;
+
+    IF p_app_id IS NOT NULL AND p_app_name IS NOT NULL THEN
+        INSERT INTO miniapp_oauth_grants (user_id, app_id, app_name)
+        VALUES (p_uid, p_app_id, p_app_name)
+        ON CONFLICT (user_id, app_id)
+        DO UPDATE SET app_name = EXCLUDED.app_name;
+    END IF;
+
+    RETURN jsonb_build_object('ok', true);
+END;
+$$;
+
+-- Enable RLS on all exposed public tables
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wallet_balances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE perps_positions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE spot_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE luckyboxes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE address_book ENABLE ROW LEVEL SECURITY;
+ALTER TABLE miniapp_oauth_grants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fiat_receiving_accounts ENABLE ROW LEVEL SECURITY;
+
+-- Allow anon read access for client queries & Realtime subscriptions
+DROP POLICY IF EXISTS "Allow anon read users" ON users;
+CREATE POLICY "Allow anon read users" ON users FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read wallet_balances" ON wallet_balances;
+CREATE POLICY "Allow anon read wallet_balances" ON wallet_balances FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read ledger_entries" ON ledger_entries;
+CREATE POLICY "Allow anon read ledger_entries" ON ledger_entries FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read perps_positions" ON perps_positions;
+CREATE POLICY "Allow anon read perps_positions" ON perps_positions FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read spot_orders" ON spot_orders;
+CREATE POLICY "Allow anon read spot_orders" ON spot_orders FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read luckyboxes" ON luckyboxes;
+CREATE POLICY "Allow anon read luckyboxes" ON luckyboxes FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read address_book" ON address_book;
+CREATE POLICY "Allow anon read address_book" ON address_book FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read miniapp_oauth_grants" ON miniapp_oauth_grants;
+CREATE POLICY "Allow anon read miniapp_oauth_grants" ON miniapp_oauth_grants FOR SELECT TO anon USING (true);
+
+-- Allow anon & authenticated to execute atomic SECURITY DEFINER RPCs (direct table writes remain blocked by RLS)
+REVOKE ALL ON FUNCTION rpc_execute_transfer(BIGINT, TEXT, VARCHAR, NUMERIC, VARCHAR) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_execute_transfer(BIGINT, TEXT, VARCHAR, NUMERIC, VARCHAR) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_execute_transfer(BIGINT, TEXT, VARCHAR, NUMERIC, VARCHAR) SET search_path = public;
+
+REVOKE ALL ON FUNCTION rpc_execute_swap(BIGINT, VARCHAR, VARCHAR, NUMERIC, NUMERIC) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_execute_swap(BIGINT, VARCHAR, VARCHAR, NUMERIC, NUMERIC) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_execute_swap(BIGINT, VARCHAR, VARCHAR, NUMERIC, NUMERIC) SET search_path = public;
+
+REVOKE ALL ON FUNCTION rpc_credit_deposit(BIGINT, VARCHAR, NUMERIC, VARCHAR) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_credit_deposit(BIGINT, VARCHAR, NUMERIC, VARCHAR) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_credit_deposit(BIGINT, VARCHAR, NUMERIC, VARCHAR) SET search_path = public;
+
+REVOKE ALL ON FUNCTION rpc_place_perps_order(BIGINT, VARCHAR, VARCHAR, NUMERIC, INT, NUMERIC) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_place_perps_order(BIGINT, VARCHAR, VARCHAR, NUMERIC, INT, NUMERIC) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_place_perps_order(BIGINT, VARCHAR, VARCHAR, NUMERIC, INT, NUMERIC) SET search_path = public;
+
+REVOKE ALL ON FUNCTION rpc_place_spot_order(BIGINT, VARCHAR, VARCHAR, VARCHAR, VARCHAR, NUMERIC, NUMERIC) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_place_spot_order(BIGINT, VARCHAR, VARCHAR, VARCHAR, VARCHAR, NUMERIC, NUMERIC) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_place_spot_order(BIGINT, VARCHAR, VARCHAR, VARCHAR, VARCHAR, NUMERIC, NUMERIC) SET search_path = public;
+
+REVOKE ALL ON FUNCTION rpc_create_luckybox(BIGINT, VARCHAR, NUMERIC, INT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_create_luckybox(BIGINT, VARCHAR, NUMERIC, INT) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_create_luckybox(BIGINT, VARCHAR, NUMERIC, INT) SET search_path = public;
+
+REVOKE ALL ON FUNCTION rpc_update_profile(BIGINT, VARCHAR, VARCHAR, VARCHAR, BOOLEAN, VARCHAR, VARCHAR) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_update_profile(BIGINT, VARCHAR, VARCHAR, VARCHAR, BOOLEAN, VARCHAR, VARCHAR) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_update_profile(BIGINT, VARCHAR, VARCHAR, VARCHAR, BOOLEAN, VARCHAR, VARCHAR) SET search_path = public;
+
 -- Enable Supabase Realtime on live tables
 DO $$
 BEGIN

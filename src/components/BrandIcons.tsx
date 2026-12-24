@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop, Circle, Rect, Polygon, G } from 'react-native-svg';
+import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop, Circle, Rect, Polygon, G, ClipPath } from 'react-native-svg';
 import { COLORS } from '../theme/tokens';
+import { getCryptoIcon } from './CryptoIcons';
 
 export const CwalletLogoBadge: React.FC<{ size?: number }> = ({ size = 84 }) => (
   <View
@@ -14,18 +15,37 @@ export const CwalletLogoBadge: React.FC<{ size?: number }> = ({ size = 84 }) => 
       },
     ]}
   >
-    <Svg width={size * 0.62} height={size * 0.62} viewBox="0 0 64 64">
+    <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
-        <SvgLinearGradient id="cwGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#A3F746" />
-          <Stop offset="100%" stopColor="#4ADE80" />
+        <ClipPath id="cwInnerClip">
+          <Circle cx="50" cy="50" r="44.0" />
+        </ClipPath>
+        <SvgLinearGradient id="cwCGrad" gradientUnits="userSpaceOnUse" x1="8" y1="50" x2="94" y2="50">
+          <Stop offset="0%" stopColor="#A8F268" />
+          <Stop offset="30%" stopColor="#8DF382" />
+          <Stop offset="65%" stopColor="#60F3A0" />
+          <Stop offset="100%" stopColor="#2CE0A1" />
+        </SvgLinearGradient>
+        <SvgLinearGradient id="cwOGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+          <Stop offset="0%" stopColor="#45E5A6" />
+          <Stop offset="100%" stopColor="#29D39B" />
         </SvgLinearGradient>
       </Defs>
-      <Path
-        d="M44 18C39.5 13.5 32.5 11.5 25.5 13.5C15.5 16.3 10 27 12.8 37C15.6 47 26.3 52.5 36.3 49.7C41 48.4 44.8 45.4 47.2 41.5L38.2 36.2C36.9 38.4 34.7 40 32.1 40.7C26.9 42.1 21.6 39 20.2 33.8C18.8 28.6 21.9 23.3 27.1 21.9C30.8 20.9 34.7 22.1 37.2 24.8L44 18Z"
-        fill="url(#cwGrad)"
-      />
-      <Circle cx="46" cy="31" r="6" stroke="url(#cwGrad)" strokeWidth="4.5" fill="none" />
+      <G transform="translate(50, 50) scale(1.075) translate(-50, -50)">
+        <Circle cx="50" cy="50" r="45.2" fill="#000000" />
+        <G clipPath="url(#cwInnerClip)">
+          <Path
+            d="M 44.6 23.8 C 56.6 23.8 65.2 29.6 67.8 37.8 C 68.9 41.4 69.1 45.4 68.7 49.4 C 68.3 53.0 67.2 56.4 65.4 58.2 C 64.5 59.1 63.6 59.4 62.2 59.4 L 46.2 59.4 C 44.6 59.4 43.9 58.2 44.1 56.5 C 44.4 54.4 45.8 52.8 46.6 49.8 C 47.2 47.4 47.4 44.8 46.9 42.6 C 46.4 40.7 45.2 40.4 43.6 40.9 C 39.0 42.4 35.4 48.6 33.2 55.2 C 31.4 60.6 30.5 65.8 29.9 71.0 C 29.4 75.4 29.3 79.6 30.0 83.2 C 30.8 87.2 33.8 89.2 38.4 89.1 C 42.6 89.0 46.0 86.2 48.8 81.8 C 50.9 78.5 52.6 75.0 53.8 72.3 C 54.3 71.2 55.4 71.0 56.4 71.8 L 63.1 78.2 C 63.9 79.0 63.9 80.1 63.4 81.3 L 59.3 93.4 C 52.6 94.6 44.2 94.8 36.2 93.0 C 18.8 88.8 8.2 76.2 8.2 61.2 C 8.2 51.0 13.0 39.8 21.8 32.0 C 28.4 26.2 36.4 23.8 44.6 23.8 Z"
+            fill="url(#cwCGrad)"
+          />
+          <Path
+            fillRule="evenodd"
+            d="M 85.9 40.3 L 95.5 40.3 L 95.5 59.7 L 85.9 59.7 C 80.5 59.7 76.5 55.5 76.5 50.0 C 76.5 44.5 80.5 40.3 85.9 40.3 Z M 84.85 46.45 A 3.55 3.55 0 1 0 84.85 53.55 A 3.55 3.55 0 1 0 84.85 46.45 Z"
+            fill="url(#cwOGrad)"
+          />
+        </G>
+        <Circle cx="50" cy="50" r="45.2" fill="none" stroke="#4D5054" strokeWidth="2.2" />
+      </G>
     </Svg>
   </View>
 );
@@ -139,6 +159,23 @@ export const TokenBadge: React.FC<{
   size?: number;
   label?: string;
 }> = ({ symbol, color, size = 34, label }) => {
+  const Icon = getCryptoIcon(symbol);
+  if (Icon) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          overflow: 'hidden',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon size={size} />
+      </View>
+    );
+  }
   const txt = label ?? symbol.slice(0, 1).toUpperCase();
   return (
     <View
@@ -159,7 +196,7 @@ export const TokenBadge: React.FC<{
 
 const styles = StyleSheet.create({
   logoBadge: {
-    backgroundColor: COLORS.bgBadgeDark,
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',

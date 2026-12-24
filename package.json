@@ -24,7 +24,6 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "@vercel/node": "^43.0.0",
     "typescript": "~6.0.3"
   },
   "scripts": {

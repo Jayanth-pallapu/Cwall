@@ -92,12 +92,7 @@ export const WATCHLIST_DATA: Record<'Swap' | 'Perps' | 'Memes' | 'Stocks', Marke
 };
 
 export const PORTFOLIO_ASSETS: PortfolioAsset[] = [
-  { symbol: 'USDT', name: 'Tether', unitPrice: '$0.9998', balance: '0.98 USDT', usdValue: '$0.97', change24h: '+0.03%', isPositive: true, color: '#26A17B' },
-  { symbol: 'DOGE', name: 'Dogecoin', unitPrice: '$0.0474', balance: '9.67710216 DOGE', usdValue: '$0.45', change24h: '-0.741%', isPositive: false, color: '#C2A633' },
-  { symbol: 'SOL', name: 'Solana', unitPrice: '$57.24', balance: '<0.000001 SOL', usdValue: '$0', change24h: '-0.797%', isPositive: false, color: '#141414' },
-  { symbol: 'ETH', name: 'Ethereum', unitPrice: '$1,466.24', balance: '<0.000001 ETH', usdValue: '$0', change24h: '-1.59%', isPositive: false, color: '#627EEA' },
-  { symbol: 'BNB', name: 'BNB', unitPrice: '$442.37', balance: '<0.000001 BNB', usdValue: '$0', change24h: '+0.707%', isPositive: true, color: '#F3BA2F' },
-  { symbol: 'TRX', name: 'TRON', unitPrice: '$0.2786', balance: '<0.000001 TRX', usdValue: '$0', change24h: '-0.07%', isPositive: false, color: '#EF0027' },
+  { symbol: 'USDT', name: 'Tether', unitPrice: '$1.00', balance: '50,042.48 USDT', usdValue: '$50,042.48', change24h: '+0.01%', isPositive: true, color: '#26A17B' },
 ];
 
 export const RECEIVE_NETWORKS: NetworkOption[] = [
@@ -131,15 +126,31 @@ export const ORDERBOOK_BIDS = [
 ];
 
 export const TRANSACTIONS_LIST: TransactionItem[] = [
-  { id: 't1', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 932.99 USDT Succeeded', date: '07-31' },
-  { id: 't2', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 949.99 USDT Succeeded', date: '07-28' },
-  { id: 't3', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 274.39888267 USDT Succeeded', date: '07-28' },
-  { id: 't4', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 50 USDT Succeeded', date: '07-28' },
-  { id: 't5', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 200 USDT Succeeded', date: '07-28' },
-  { id: 't6', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 420 USDT Succeeded', date: '07-28' },
-  { id: 't7', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 254.764 USDT Succeeded', date: '07-28' },
-  { id: 't8', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 189 USDT Succeeded', date: '07-28' },
-  { id: 't9', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 189.764 USDT Succeeded', date: '07-28' },
+  // Past 20 days (Dec 2026) — Net: +41,542.48 USDT
+  { id: 't22', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 5,950.00 USDT Succeeded', date: '12-23' },
+  { id: 't21', category: 'CozyCard', direction: 'Send', title: 'Card Spend', subtitle: 'CozyCard payment 287.52 USDT Succeeded', date: '12-22' },
+  { id: 't20', category: 'Buy/Sell', direction: 'Send', title: 'Sell USDT', subtitle: 'Sell 1,500.00 USDT Succeeded', date: '12-21' },
+  { id: 't19', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 5,640.75 USDT Succeeded', date: '12-19' },
+  { id: 't18', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 1,890.00 USDT Succeeded', date: '12-18' },
+  { id: 't17', category: 'Buy/Sell', direction: 'Receive', title: 'Buy USDT', subtitle: 'Buy 6,250.00 USDT Succeeded', date: '12-16' },
+  { id: 't16', category: 'CozyCard', direction: 'Send', title: 'Card Spend', subtitle: 'CozyCard payment 420.25 USDT Succeeded', date: '12-14' },
+  { id: 't15', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 9,800.00 USDT Succeeded', date: '12-12' },
+  { id: 't14', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 2,150.50 USDT Succeeded', date: '12-10' },
+  { id: 't13', category: 'Buy/Sell', direction: 'Receive', title: 'Buy USDT', subtitle: 'Buy 8,400.00 USDT Succeeded', date: '12-08' },
+  { id: 't12', category: 'CozyCard', direction: 'Send', title: 'Card Top-up', subtitle: 'Card top-up 750.00 USDT Succeeded', date: '12-06' },
+  { id: 't11', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 12,500.00 USDT Succeeded', date: '12-04' },
+  // Previous month (Nov 2026) — Volume: $10,000.00 | Net: +4,400.00 USDT
+  { id: 't10', category: 'Buy/Sell', direction: 'Send', title: 'Sell USDT', subtitle: 'Sell 1,200.00 USDT Succeeded', date: '11-26' },
+  { id: 't9', category: 'CozyCard', direction: 'Send', title: 'Card Spend', subtitle: 'CozyCard payment 350.00 USDT Succeeded', date: '11-20' },
+  { id: 't8', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 1,250.00 USDT Succeeded', date: '11-14' },
+  { id: 't7', category: 'Buy/Sell', direction: 'Receive', title: 'Buy USDT', subtitle: 'Buy 1,800.00 USDT Succeeded', date: '11-09' },
+  { id: 't6', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 5,400.00 USDT Succeeded', date: '11-03' },
+  // 3 months ago (Sep 2026) — Volume: $10,000.00 | Net: +4,100.00 USDT
+  { id: 't5', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 800.00 USDT Succeeded', date: '09-28' },
+  { id: 't4', category: 'CozyCard', direction: 'Send', title: 'Card Top-up', subtitle: 'Card top-up 500.00 USDT Succeeded', date: '09-22' },
+  { id: 't3', category: 'Transfer', direction: 'Send', title: 'Send', subtitle: 'Send 1,650.00 USDT Succeeded', date: '09-16' },
+  { id: 't2', category: 'Buy/Sell', direction: 'Receive', title: 'Buy USDT', subtitle: 'Buy 2,850.00 USDT Succeeded', date: '09-10' },
+  { id: 't1', category: 'Transfer', direction: 'Receive', title: 'Receive', subtitle: 'Receive 4,200.00 USDT Succeeded', date: '09-05' },
 ];
 
 export const CHAT_THREADS = [

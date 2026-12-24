@@ -29,6 +29,10 @@ import { AddressBookScreen } from '../screens/AddressBookScreen';
 import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
 import { AccountManagementScreen } from '../screens/AccountManagementScreen';
 import { BuySellPaymentScreen } from '../screens/BuySellPaymentScreen';
+import { SupportHelpScreen } from '../screens/SupportHelpScreen';
+import { SupportChatScreen } from '../screens/SupportChatScreen';
+import { AssetsScreen } from '../screens/AssetsScreen';
+import { TokenDetailScreen } from '../screens/TokenDetailScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -97,5 +101,9 @@ export const RootNavigator: React.FC = () => (
     <Stack.Screen name="ProfileSettings" component={ProfileSettingsScreen} />
     <Stack.Screen name="AccountManagement" component={AccountManagementScreen} />
     <Stack.Screen name="BuySellPayment" component={BuySellPaymentScreen} />
+    <Stack.Screen name="SupportHelp" component={SupportHelpScreen} />
+    <Stack.Screen name="SupportChat" component={SupportChatScreen} />
+    <Stack.Screen name="Assets" component={AssetsScreen} />
+    <Stack.Screen name="TokenDetail" component={TokenDetailScreen} />
   </Stack.Navigator>
 );

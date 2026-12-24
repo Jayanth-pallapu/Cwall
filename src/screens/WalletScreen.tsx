@@ -34,7 +34,7 @@ export const WalletScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { balanceHidden, toggleBalanceHidden, totalBalanceUsd, triggerHaptic, setTradeSubTab, openOAuthPrompt } = useAppState();
   const [marketTab, setMarketTab] = useState<MarketTab>('Swap');
-  const formattedBal = totalBalanceUsd.toFixed(2);
+  const formattedBal = totalBalanceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [balInt, balDec] = formattedBal.split('.');
 
   const handleServicePress = (id: string) => {

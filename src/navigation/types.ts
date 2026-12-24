@@ -28,4 +28,8 @@ export type RootStackParamList = {
   ProfileSettings: undefined;
   AccountManagement: undefined;
   BuySellPayment: undefined;
+  SupportHelp: undefined;
+  SupportChat: { initialPrompt?: string } | undefined;
+  Assets: { initialMode?: 'token' | 'account'; initialAccount?: 'Spot' | 'Perps' | 'Stocks' | 'Savings' | 'Memes' } | undefined;
+  TokenDetail: { symbol: string };
 };

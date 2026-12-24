@@ -1,6 +1,3 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { handlePreflight } from './_lib/supabase';
-
 const BINANCE_PAIRS: Record<string, string> = {
   WLD: 'WLDUSDT',
   PENDLE: 'PENDLEUSDT',
@@ -14,8 +11,13 @@ const BINANCE_PAIRS: Record<string, string> = {
   TRX: 'TRXUSDT',
 };
 
-const FALLBACK_PRICES: Record<string, { price: number; change24h: number }> = {
-  USDT: { price: 0.9998, change24h: 0.03 },
+export interface MarketQuote {
+  price: number;
+  change24h: number;
+}
+
+const FALLBACK_PRICES: Record<string, MarketQuote> = {
+  USDT: { price: 1.0, change24h: 0.01 },
   USDC: { price: 1.0, change24h: 0.01 },
   WLD: { price: 0.2453, change24h: 4.34 },
   PENDLE: { price: 0.926, change24h: 3.12 },
@@ -34,8 +36,8 @@ const FALLBACK_PRICES: Record<string, { price: number; change24h: number }> = {
   PUMPFUN: { price: 0.00256, change24h: -5.12 },
 };
 
-export async function fetchLivePrices(): Promise<Record<string, { price: number; change24h: number }>> {
-  const prices = { ...FALLBACK_PRICES };
+export async function fetchLivePrices(): Promise<Record<string, MarketQuote>> {
+  const prices: Record<string, MarketQuote> = { ...FALLBACK_PRICES };
   try {
     const symbols = JSON.stringify(Object.values(BINANCE_PAIRS));
     const controller = new AbortController();
@@ -63,13 +65,7 @@ export async function fetchLivePrices(): Promise<Record<string, { price: number;
       }
     }
   } catch {
-    // Graceful fallback to baseline prices
+    // Graceful fallback to baseline prices when offline or rate-limited
   }
   return prices;
-}
-
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (handlePreflight(req, res)) return;
-  const prices = await fetchLivePrices();
-  res.status(200).json({ ok: true, prices, updatedAt: new Date().toISOString() });
 }

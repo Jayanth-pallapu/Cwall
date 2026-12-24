@@ -43,18 +43,22 @@ export const AppsScreen: React.FC = () => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* Featured Hero Banner */}
         <LinearGradient
-          colors={['#064E3B', '#111827', '#991B1B']}
+          colors={['#064E3B', '#111827', '#7F1D1D']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.heroBanner}
         >
+          <View style={styles.bannerDecoLeft} />
+          <View style={styles.bannerDecoRight} />
           <View style={styles.vsCenter}>
+            <Text style={styles.vsSubTopLeft}>AVENGERS</Text>
             <Text style={styles.vsText}>VS</Text>
+            <Text style={styles.vsSubBotRight}>SPIDER-MAN</Text>
           </View>
           <View style={styles.heroBottomRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroTitle}>Predict Avengers vs Spider-Man</Text>
-              <Text style={styles.heroSub}>Who's taking the 2026 box office crown?</Text>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.heroTitle} numberOfLines={1}>Predict Avengers vs Spider-Man</Text>
+              <Text style={styles.heroSub} numberOfLines={1}>Who's taking the 2026 box office crown?</Text>
             </View>
             <TouchableOpacity
               style={styles.heroOpenBtn}
@@ -68,36 +72,50 @@ export const AppsScreen: React.FC = () => {
         </LinearGradient>
 
         <Text style={styles.sectionTitle}>Popular and notable</Text>
-        {POPULAR_APPS.map((app) => (
-          <View key={app.id} style={styles.appRow}>
-            <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
-              <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
-            </View>
-            <View style={styles.appInfo}>
-              <Text style={styles.appName}>{app.name}</Text>
-              <Text style={styles.appDesc} numberOfLines={2}>{app.desc}</Text>
-            </View>
-            <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
-              <Text style={styles.openPillText}>Open</Text>
+        <View style={styles.listGroup}>
+          {POPULAR_APPS.map((app) => (
+            <TouchableOpacity
+              key={app.id}
+              style={styles.appRow}
+              activeOpacity={0.75}
+              onPress={() => handleOpenApp(app)}
+            >
+              <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
+                <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
+              </View>
+              <View style={styles.appInfo}>
+                <Text style={styles.appName}>{app.name}</Text>
+                <Text style={styles.appDesc} numberOfLines={2}>{app.desc}</Text>
+              </View>
+              <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
+                <Text style={styles.openPillText}>Open</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
-          </View>
-        ))}
+          ))}
+        </View>
 
-        <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Explore and earn</Text>
-        {EXPLORE_APPS.map((app) => (
-          <View key={app.id} style={styles.appRow}>
-            <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
-              <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
-            </View>
-            <View style={styles.appInfo}>
-              <Text style={styles.appName}>{app.name}</Text>
-              <Text style={styles.appDesc} numberOfLines={2}>{app.desc}</Text>
-            </View>
-            <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
-              <Text style={styles.openPillText}>Open</Text>
+        <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Explore and earn</Text>
+        <View style={styles.listGroup}>
+          {EXPLORE_APPS.map((app) => (
+            <TouchableOpacity
+              key={app.id}
+              style={styles.appRow}
+              activeOpacity={0.75}
+              onPress={() => handleOpenApp(app)}
+            >
+              <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
+                <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
+              </View>
+              <View style={styles.appInfo}>
+                <Text style={styles.appName}>{app.name}</Text>
+                <Text style={styles.appDesc} numberOfLines={2}>{app.desc}</Text>
+              </View>
+              <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
+                <Text style={styles.openPillText}>Open</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
-          </View>
-        ))}
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -105,40 +123,90 @@ export const AppsScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  header: { paddingHorizontal: 18, paddingVertical: 10 },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: COLORS.textPrimary },
-  scroll: { paddingHorizontal: 18, paddingBottom: 28 },
+  header: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12 },
+  headerTitle: { fontSize: 24, fontWeight: '800', color: COLORS.textPrimary, letterSpacing: -0.4 },
+  scroll: { paddingHorizontal: 18, paddingBottom: 32 },
   heroBanner: {
-    height: 164,
-    borderRadius: RADII.lg,
+    height: 174,
+    borderRadius: 18,
     padding: 16,
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 4,
+    overflow: 'hidden',
   },
-  vsCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  vsText: { color: '#FFFFFF', fontSize: 40, fontWeight: '900', letterSpacing: 2 },
-  heroBottomRow: { flexDirection: 'row', alignItems: 'center' },
+  bannerDecoLeft: {
+    position: 'absolute',
+    left: -30,
+    top: -10,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    borderWidth: 14,
+    borderColor: 'rgba(134, 239, 172, 0.28)',
+  },
+  bannerDecoRight: {
+    position: 'absolute',
+    right: -30,
+    top: -20,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    borderWidth: 12,
+    borderColor: 'rgba(248, 113, 113, 0.28)',
+  },
+  vsCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  vsSubTopLeft: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  vsText: { color: '#FFFFFF', fontSize: 44, fontWeight: '900', letterSpacing: 2 },
+  vsSubBotRight: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  heroBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.32)',
+    marginHorizontal: -16,
+    marginBottom: -16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
   heroTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  heroSub: { color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 },
+  heroSub: { color: 'rgba(255,255,255,0.82)', fontSize: 11, marginTop: 2 },
   heroOpenBtn: {
     backgroundColor: '#2563EB',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 7,
     borderRadius: RADII.pill,
   },
   heroOpenText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textPrimary, marginTop: 20, marginBottom: 8 },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginTop: 22,
+    marginBottom: 8,
+    letterSpacing: -0.3,
+  },
+  listGroup: { gap: 2 },
   appRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
-  appIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  appIconText: { fontSize: 14, fontWeight: '800' },
+  appIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  appIconText: { fontSize: 14, fontWeight: '900' },
   appInfo: { flex: 1, marginHorizontal: 12 },
   appName: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
-  appDesc: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  appDesc: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2, lineHeight: 16 },
   openPill: {
-    backgroundColor: COLORS.bgSecondary,
-    paddingHorizontal: 16,
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 18,
     paddingVertical: 7,
     borderRadius: RADII.pill,
   },
-  openPillText: { fontSize: 13, fontWeight: '600', color: COLORS.textPrimary },
+  openPillText: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
 });

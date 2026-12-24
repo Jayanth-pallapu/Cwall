@@ -1,0 +1,203 @@
+import React from 'react';
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  LinearGradient,
+  Path,
+  Polygon,
+  Stop,
+} from 'react-native-svg';
+
+export type CryptoIconComponent = React.FC<{ size?: number }>;
+
+const BtcIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#F7931A" />
+    <G transform="translate(32, 32) rotate(14) translate(-32, -32)">
+      <Path
+        d="M36.5 29.2c2.8-.8 4.4-2.7 4.4-5.7 0-3.8-2.9-6.1-7.8-6.4v-5.3h-3.4v5.2h-2.8v-5.2h-3.4v5.2h-6.6v3.7h2.5c1.4 0 1.9.7 1.9 1.7v18.7c0 1-.5 1.7-1.9 1.7h-2.5l-.6 4h6.6v5.4h3.4v-5.3h2.8v5.3h3.4v-5.4c5.8-.3 9.7-2.6 9.7-7.7 0-3.8-2.1-6.2-5.7-7.2zM26.9 21h4.9c2.8 0 4.5 1.1 4.5 3.3 0 2.3-1.7 3.4-4.5 3.4h-4.9V21zm5.7 17.6h-5.7v-7.5h5.7c3.2 0 5.1 1.2 5.1 3.7 0 2.6-1.9 3.8-5.1 3.8z"
+        fill="#FFFFFF"
+      />
+    </G>
+  </Svg>
+);
+
+const EthIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#627EEA" />
+    <Polygon points="32,11 32,26.6 45,32.5" fill="#FFFFFF" fillOpacity={0.62} />
+    <Polygon points="32,11 19,32.5 32,26.6" fill="#FFFFFF" />
+    <Polygon points="32,42.2 32,53 45,35" fill="#FFFFFF" fillOpacity={0.62} />
+    <Polygon points="32,53 32,42.2 19,35" fill="#FFFFFF" />
+    <Polygon points="32,39.7 45,32.5 32,26.6" fill="#FFFFFF" fillOpacity={0.28} />
+    <Polygon points="19,32.5 32,39.7 32,26.6" fill="#FFFFFF" fillOpacity={0.62} />
+  </Svg>
+);
+
+const UsdtIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#26A17B" />
+    <Path
+      d="M35.9 34.4c-.2 0-1.4.1-3.9.1-2 0-3.4-.1-3.9-.1-7.7-.3-13.4-1.7-13.4-3.3 0-1.6 5.7-2.9 13.4-3.3v5.3c.5 0 2 .1 4 .1 2.4 0 3.6-.1 3.8-.1v-5.3c7.6.3 13.3 1.7 13.3 3.3 0 1.6-5.7 2.9-13.3 3.3zm0-7.1v-4.7h10.8v-7.2H17.3v7.2h10.8v4.7c-8.7.4-15.2 2.1-15.2 4.2 0 2.1 6.5 3.8 15.2 4.2v15.1h7.8V35.7c8.6-.4 15.1-2.1 15.1-4.2 0-2.1-6.5-3.8-15.1-4.2z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
+
+const UsdcIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#2775CA" />
+    <Path
+      d="M39.5 37.8c0-4.2-2.5-5.6-7.6-6.2-3.6-.5-4.3-1.5-4.3-3.1 0-1.7 1.2-2.8 3.6-2.8 2.2 0 3.4.8 4 2.6.1.3.4.5.8.5h1.9c.5 0 .8-.4.7-.9-.6-2.8-2.6-4.8-5.6-5.3v-3.1c0-.5-.4-.9-.9-.9h-1.8c-.5 0-.9.4-.9.9v3c-3.7.5-6.1 2.9-6.1 6.1 0 4 2.4 5.5 7.5 6.1 3.4.6 4.4 1.3 4.4 3.2 0 1.9-1.6 3.2-3.9 3.2-3.1 0-4.1-1.3-4.5-3.1-.1-.4-.4-.6-.8-.6h-2c-.5 0-.9.4-.8.9.5 3.2 2.5 5.4 6.3 6v3.1c0 .5.4.9.9.9h1.8c.5 0 .9-.4.9-.9v-3c3.9-.6 6.4-3.1 6.4-6.4z"
+      fill="#FFFFFF"
+    />
+    <Path
+      d="M25.6 50.8C17.4 47.9 12 40.6 12 32c0-8.6 5.4-15.9 13.6-18.8.4-.1.7-.6.5-1.1l-.5-1.5c-.2-.5-.7-.7-1.2-.6C14.7 13.3 8.4 21.9 8.4 32s6.3 18.7 16 22c.5.2 1-.1 1.2-.6l.5-1.5c.2-.5-.1-1-.5-1.1zm13.3-37.6c8.2 2.9 13.6 10.2 13.6 18.8 0 8.6-5.4 15.9-13.6 18.8-.4.1-.7.6-.5 1.1l.5 1.5c.2.5.7.7 1.2.6 9.7-3.3 16-11.9 16-22s-6.3-18.7-16-22c-.5-.2-1 .1-1.2.6l-.5 1.5c-.2.5.1 1 .5 1.1z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
+
+const SolIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Defs>
+      <LinearGradient id="solGrad" x1="14" y1="48" x2="50" y2="16" gradientUnits="userSpaceOnUse">
+        <Stop offset="0%" stopColor="#9945FF" />
+        <Stop offset="50%" stopColor="#43B4CA" />
+        <Stop offset="100%" stopColor="#14F195" />
+      </LinearGradient>
+    </Defs>
+    <Circle cx="32" cy="32" r="32" fill="#111111" />
+    <Path
+      d="M19.8 41.2c.3-.3.7-.5 1.2-.5h28c.8 0 1.2.9.6 1.5l-5.4 5.4c-.3.3-.7.5-1.2.5H15c-.8 0-1.2-.9-.6-1.5l5.4-5.4z"
+      fill="url(#solGrad)"
+    />
+    <Path
+      d="M19.8 16.4c.3-.3.7-.5 1.2-.5h28c.8 0 1.2.9.6 1.5l-5.4 5.4c-.3.3-.7.5-1.2.5H15c-.8 0-1.2-.9-.6-1.5l5.4-5.4z"
+      fill="url(#solGrad)"
+    />
+    <Path
+      d="M44.2 28.8c-.3-.3-.7-.5-1.2-.5H15c-.8 0-1.2.9-.6 1.5l5.4 5.4c.3.3.7.5 1.2.5h28c.8 0 1.2-.9.6-1.5l-5.4-5.4z"
+      fill="url(#solGrad)"
+    />
+  </Svg>
+);
+
+const BnbIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#F3BA2F" />
+    <Path
+      d="M24.2 28.8L32 21l7.8 7.8 4.5-4.5L32 12 19.7 24.3l4.5 4.5zm-7.7-1.3L12 32l4.5 4.5L21 32l-4.5-4.5zm7.7 7.7L19.7 39.7 32 52l12.3-12.3-4.5-4.5L32 43l-7.8-7.8zm23.3-7.7L43 32l4.5 4.5L52 32l-4.5-4.5z"
+      fill="#FFFFFF"
+    />
+    <Polygon points="32,27.4 36.6,32 32,36.6 27.4,32" fill="#FFFFFF" />
+  </Svg>
+);
+
+const TrxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#EF0027" />
+    <Path
+      d="M16 17.5l33.4 5.9-18.3 25.6L16 17.5zm4.6 3.5l10.2 21.1 3.7-15.6-13.9-5.5zm16.6 6.2l-3.4 14.3 11.4-16-8 1.7zm-.9-2.5l8.4-1.8-21.3-3.8 12.9 5.6z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
+
+const DogeIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#C2A633" />
+    <Path
+      d="M20.5 16.5h12.2c9.9 0 16.3 6.2 16.3 15.5S42.6 47.5 32.7 47.5H20.5V34.6h-5.2v-5.2h5.2V16.5zm7.2 6.2v6.7h8.2v5.2h-8.2v6.7h4.6c5.8 0 9.4-3.7 9.4-9.3s-3.6-9.3-9.4-9.3h-4.6z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
+
+const BchIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#0AC18E" />
+    <G transform="translate(32, 32) rotate(-14) translate(-32, -32)">
+      <Path
+        d="M36.5 29.2c2.8-.8 4.4-2.7 4.4-5.7 0-3.8-2.9-6.1-7.8-6.4v-5.3h-3.4v5.2h-2.8v-5.2h-3.4v5.2h-6.6v3.7h2.5c1.4 0 1.9.7 1.9 1.7v18.7c0 1-.5 1.7-1.9 1.7h-2.5l-.6 4h6.6v5.4h3.4v-5.3h2.8v5.3h3.4v-5.4c5.8-.3 9.7-2.6 9.7-7.7 0-3.8-2.1-6.2-5.7-7.2zM26.9 21h4.9c2.8 0 4.5 1.1 4.5 3.3 0 2.3-1.7 3.4-4.5 3.4h-4.9V21zm5.7 17.6h-5.7v-7.5h5.7c3.2 0 5.1 1.2 5.1 3.7 0 2.6-1.9 3.8-5.1 3.8z"
+        fill="#FFFFFF"
+      />
+    </G>
+  </Svg>
+);
+
+const AlgoIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#111111" />
+    <Path
+      d="M46.6 46.5h-5.4l-3.6-13.2-7.6 13.2h-6l11.6-20.1-1.9-7-15.6 27.1h-6L31.4 13.5h5.2l2.3 8.5h5.5l-3.6 6.2 5.8 18.3z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
+
+const WldIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#111111" />
+    <Circle cx="32" cy="32" r="18" fill="none" stroke="#FFFFFF" strokeWidth="4.2" />
+    <Path d="M14.5 32h35" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" />
+    <Path
+      d="M32 23.8c-4.5 0-8.2 3.7-8.2 8.2s3.7 8.2 8.2 8.2"
+      fill="none"
+      stroke="#FFFFFF"
+      strokeWidth="4"
+      strokeLinecap="round"
+    />
+    <Path d="M32 23.8h15.5M32 40.2h15.5" stroke="#FFFFFF" strokeWidth="3.8" strokeLinecap="round" />
+  </Svg>
+);
+
+const PendleIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#162C5A" />
+    <Path
+      d="M37.5 14v18.6a8.8 8.8 0 1 1-4.8-1.4V14h4.8z"
+      fill="#76B7FF"
+    />
+    <Circle cx="28.7" cy="40" r="8.2" fill="#FFFFFF" />
+    <Path
+      d="M32 14a18 18 0 1 1-18 18"
+      fill="none"
+      stroke="#FFFFFF"
+      strokeWidth="3.6"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+const HypeIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#072723" />
+    <Path
+      d="M49.5 31.8c0 6.8-3.8 11.4-8.6 11.4-3.7 0-5.4-2.5-7.4-5.4-.9-1.4-1.8-2.4-2.9-2.4-1.6 0-2.6 1.8-3.5 3.6-1.3 2.5-2.8 4.2-5.7 4.2-4.2 0-7.4-4.2-7.4-10.8 0-6.5 3.3-11.2 7.5-11.2 2.9 0 4.4 1.9 5.7 4.2.9 1.7 1.9 3.4 3.4 3.4 1.2 0 2.1-1 3-2.5 1.9-3 3.6-5.5 7.3-5.5 4.9 0 8.6 4.4 8.6 11z"
+      fill="#97FCE4"
+    />
+  </Svg>
+);
+
+export const CRYPTO_ICON_MAP: Record<string, CryptoIconComponent> = {
+  BTC: BtcIcon,
+  ETH: EthIcon,
+  USDT: UsdtIcon,
+  USDC: UsdcIcon,
+  SOL: SolIcon,
+  BNB: BnbIcon,
+  TRX: TrxIcon,
+  DOGE: DogeIcon,
+  BCH: BchIcon,
+  ALGO: AlgoIcon,
+  WLD: WldIcon,
+  PENDLE: PendleIcon,
+  HYPE: HypeIcon,
+};
+
+export function getCryptoIcon(symbol: string): CryptoIconComponent | undefined {
+  const key = symbol.trim().toUpperCase();
+  return CRYPTO_ICON_MAP[key];
+}
