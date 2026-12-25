@@ -133,6 +133,38 @@ CREATE TABLE IF NOT EXISTS support_messages (
 CREATE INDEX IF NOT EXISTS idx_support_messages_user_created
     ON support_messages (user_id, created_at ASC);
 
+-- 9. Coin Prices & 24h % Change (editable manually in Table Editor / SQL Editor)
+CREATE TABLE IF NOT EXISTS coin_prices (
+    symbol VARCHAR(24) PRIMARY KEY,
+    name VARCHAR(64) NOT NULL,
+    category VARCHAR(16) NOT NULL DEFAULT 'Core'
+        CHECK (category IN ('Core', 'Swap', 'Perps', 'Memes', 'Stocks')),
+    price NUMERIC(36, 10) NOT NULL CHECK (price >= 0),
+    change_24h NUMERIC(10, 4) NOT NULL DEFAULT 0,
+    color VARCHAR(16) NOT NULL DEFAULT '#374151',
+    badge_text VARCHAR(8) NOT NULL DEFAULT '',
+    show_in_watchlist BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order INT NOT NULL DEFAULT 100,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION set_coin_prices_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_coin_prices_updated_at ON coin_prices;
+CREATE TRIGGER trg_coin_prices_updated_at
+    BEFORE UPDATE ON coin_prices
+    FOR EACH ROW
+    EXECUTE FUNCTION set_coin_prices_updated_at();
+
 -- ============================================================
 -- ATOMIC RPC FUNCTIONS
 -- ============================================================
@@ -503,6 +535,8 @@ ALTER TABLE address_book ENABLE ROW LEVEL SECURITY;
 ALTER TABLE miniapp_oauth_grants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fiat_receiving_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE support_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE coin_prices ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON TABLE coin_prices TO anon, authenticated;
 
 -- Allow anon read access for client queries & Realtime subscriptions
 DROP POLICY IF EXISTS "Allow anon read users" ON users;
@@ -531,6 +565,9 @@ CREATE POLICY "Allow anon read miniapp_oauth_grants" ON miniapp_oauth_grants FOR
 
 DROP POLICY IF EXISTS "Allow anon read support_messages" ON support_messages;
 CREATE POLICY "Allow anon read support_messages" ON support_messages FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow read coin_prices" ON coin_prices;
+CREATE POLICY "Allow read coin_prices" ON coin_prices FOR SELECT TO anon, authenticated USING (true);
 
 -- Storage bucket & policies for support chat image attachments
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -608,5 +645,11 @@ END $$;
 DO $$
 BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE support_messages;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE coin_prices;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;

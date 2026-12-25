@@ -17,6 +17,7 @@ import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import { COLORS, RADII } from '../theme/tokens';
 import { TOKEN_CHART_SERIES, TOKEN_MARKET_STATS } from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
+import { formatChange24h, formatUnitPrice } from '../services/markets';
 import { TokenBadge } from '../components/BrandIcons';
 import { ScreenSkeletonLoader, useBriefSkeleton } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
@@ -54,6 +55,8 @@ export const TokenDetailScreen: React.FC = () => {
     balanceHidden,
     toggleBalanceHidden,
     portfolioAssets,
+    marketPrices,
+    marketCoins,
     transactions,
     triggerHaptic,
     setTradeSubTab,
@@ -66,25 +69,41 @@ export const TokenDetailScreen: React.FC = () => {
 
   const chartLoading = useBriefSkeleton(330, `${priceExpanded}-${timeframe}`);
 
-  const asset = useMemo(
-    () =>
-      portfolioAssets.find((a) => a.symbol.toUpperCase() === route.params.symbol.toUpperCase()) ?? {
-        symbol: route.params.symbol,
-        name: route.params.symbol === 'USDT' ? 'Tether USD' : route.params.symbol,
-        unitPrice: '$1.00',
-        balance: '0 ' + route.params.symbol,
-        usdValue: '$0',
-        change24h: '+0.01%',
-        isPositive: true,
-        color: '#26A17B',
-      },
-    [portfolioAssets, route.params.symbol]
-  );
+  const asset = useMemo(() => {
+    const targetSym = route.params.symbol.toUpperCase();
+    const held = portfolioAssets.find((a) => a.symbol.toUpperCase() === targetSym);
+    if (held) return held;
+
+    const coin = marketCoins.find((c) => c.symbol.toUpperCase() === targetSym);
+    const quote =
+      marketPrices[route.params.symbol] ??
+      marketPrices[targetSym] ??
+      (coin ? { price: coin.price, change24h: coin.change24h } : null);
+    const price = quote?.price ?? (targetSym === 'USDT' ? 0.9994 : 1.0);
+    const change = quote?.change24h ?? (targetSym === 'USDT' ? -0.01 : 0.01);
+    const formattedChange = formatChange24h(change);
+
+    return {
+      symbol: coin?.symbol ?? route.params.symbol,
+      name: coin?.name ?? (targetSym === 'USDT' ? 'Tether USD' : route.params.symbol),
+      unitPrice: formatUnitPrice(price),
+      balance: '0 ' + (coin?.symbol ?? route.params.symbol),
+      usdValue: '$0',
+      change24h: formattedChange.text,
+      isPositive: formattedChange.isPositive,
+      color: coin?.color ?? '#26A17B',
+    };
+  }, [portfolioAssets, marketCoins, marketPrices, route.params.symbol]);
 
   const displayName = asset.symbol.toUpperCase() === 'USDT' ? 'Tether USD' : asset.name;
   const usdNum = parseUsd(asset.usdValue);
+  const unitPriceNum = parseUsd(asset.unitPrice);
   const pctNum = parseFloat(String(asset.change24h).replace(/[^0-9.-]/g, '')) || 0;
   const deltaUsd = usdNum * (pctNum / 100);
+  const priceDelta = unitPriceNum * (pctNum / 100);
+  const priceDeltaLabel = `${priceDelta >= 0 ? '+' : '-'}$${Math.abs(priceDelta).toFixed(
+    unitPriceNum < 1 ? 4 : 2
+  )} (${asset.change24h})`;
 
   const chartSeries = TOKEN_CHART_SERIES[timeframe];
   const marketStats = TOKEN_MARKET_STATS[asset.symbol.toUpperCase()] ?? {
@@ -229,7 +248,7 @@ export const TokenDetailScreen: React.FC = () => {
                   { color: asset.isPositive ? COLORS.profitDark : COLORS.lossDark },
                 ]}
               >
-                {priceExpanded ? `${chartSeries.change} · ${timeframe}` : `${asset.change24h} · 24h`}
+                {priceExpanded ? `${chartSeries.change} · ${timeframe}` : priceDeltaLabel}
               </Text>
             </View>
           </TouchableOpacity>
@@ -372,8 +391,8 @@ export const TokenDetailScreen: React.FC = () => {
               <Text style={styles.livesSub}>Available to use</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.livesAmt}>{asset.balance}</Text>
-              <Text style={styles.livesUsd}>{balanceHidden ? '****' : asset.usdValue}</Text>
+              <Text style={styles.livesAmt}>{asset.balance.replace(/,/g, '')}</Text>
+              <Text style={styles.livesUsd}>{balanceHidden ? '****' : asset.usdValue.replace(/,/g, '')}</Text>
             </View>
           </View>
         </View>

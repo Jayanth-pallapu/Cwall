@@ -17,8 +17,9 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
-import { ORDERBOOK_ASKS, ORDERBOOK_BIDS, WATCHLIST_DATA } from '../data/mockData';
+import { ORDERBOOK_ASKS, ORDERBOOK_BIDS } from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
+import { formatChange24h, formatUnitPrice } from '../services/markets';
 import { TabCandlestickIcon, TokenBadge, WireframeEmptySphere } from '../components/BrandIcons';
 import { AnimatedBottomSheet, CountdownRing } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
@@ -40,6 +41,8 @@ export const TradeScreen: React.FC = () => {
     tradeSubTab,
     setTradeSubTab,
     portfolioAssets,
+    marketPrices,
+    watchlistByTab,
     triggerHaptic,
     executeSwap,
     executePerpsOrder,
@@ -122,8 +125,48 @@ export const TradeScreen: React.FC = () => {
     return `${hh}:${mm}:${ss}`;
   }, [countdownSec]);
 
-  const payMeta = SWAP_ASSETS.find((a) => a.symbol === paySymbol) ?? SWAP_ASSETS[0];
-  const recvMeta = SWAP_ASSETS.find((a) => a.symbol === recvSymbol) ?? SWAP_ASSETS[1];
+  const payMeta = useMemo(() => {
+    const base = SWAP_ASSETS.find((a) => a.symbol === paySymbol) ?? SWAP_ASSETS[0];
+    return { ...base, rateUsd: marketPrices[base.symbol]?.price ?? base.rateUsd };
+  }, [paySymbol, marketPrices]);
+  const recvMeta = useMemo(() => {
+    const base = SWAP_ASSETS.find((a) => a.symbol === recvSymbol) ?? SWAP_ASSETS[1];
+    return { ...base, rateUsd: marketPrices[base.symbol]?.price ?? base.rateUsd };
+  }, [recvSymbol, marketPrices]);
+
+  const perpsQuote = marketPrices[perpsPair.base] ?? { price: 45224.6, change24h: 0.37 };
+  const perpsMidPrice = perpsQuote.price;
+  const perpsChange = formatChange24h(perpsQuote.change24h);
+  const perpsAsks = useMemo(
+    () =>
+      ORDERBOOK_ASKS.map((row, idx) => {
+        const step = perpsMidPrice >= 1000 ? 0.1 * (ORDERBOOK_ASKS.length - idx) : perpsMidPrice * 0.0005 * (ORDERBOOK_ASKS.length - idx);
+        const p = perpsMidPrice + step;
+        return {
+          ...row,
+          price: p.toLocaleString('en-US', {
+            minimumFractionDigits: p >= 1000 ? 1 : p >= 1 ? 2 : 4,
+            maximumFractionDigits: p >= 1000 ? 1 : p >= 1 ? 2 : 4,
+          }),
+        };
+      }),
+    [perpsMidPrice]
+  );
+  const perpsBids = useMemo(
+    () =>
+      ORDERBOOK_BIDS.map((row, idx) => {
+        const step = perpsMidPrice >= 1000 ? 0.1 * (idx + 1) : perpsMidPrice * 0.0005 * (idx + 1);
+        const p = Math.max(0, perpsMidPrice - step);
+        return {
+          ...row,
+          price: p.toLocaleString('en-US', {
+            minimumFractionDigits: p >= 1000 ? 1 : p >= 1 ? 2 : 4,
+            maximumFractionDigits: p >= 1000 ? 1 : p >= 1 ? 2 : 4,
+          }),
+        };
+      }),
+    [perpsMidPrice]
+  );
 
   const getAvailableForSymbol = (sym: string): number => {
     const found = portfolioAssets.find((a) => a.symbol.toUpperCase() === sym.toUpperCase());
@@ -230,7 +273,7 @@ export const TradeScreen: React.FC = () => {
             <Text style={styles.obColTitle}>Price{'\n'}(USDT)</Text>
             <Text style={[styles.obColTitle, { textAlign: 'right' }]}>Amount{'\n'}(USDT)</Text>
           </View>
-          {ORDERBOOK_ASKS.map((row, idx) => (
+          {perpsAsks.map((row, idx) => (
             <View key={`ask-${idx}`} style={styles.obRow}>
               <View style={[styles.obDepthAsk, { width: `${row.depth * 100}%` }]} />
               <Text style={styles.obAskPrice}>{row.price}</Text>
@@ -238,12 +281,20 @@ export const TradeScreen: React.FC = () => {
             </View>
           ))}
           <View style={styles.midPriceBox}>
-            <Text style={styles.midPrice}>45,224.6</Text>
+            <Text style={styles.midPrice}>
+              {perpsMidPrice.toLocaleString('en-US', {
+                minimumFractionDigits: perpsMidPrice >= 1000 ? 1 : perpsMidPrice >= 1 ? 2 : 4,
+                maximumFractionDigits: perpsMidPrice >= 1000 ? 1 : perpsMidPrice >= 1 ? 2 : 4,
+              })}
+            </Text>
             <Text style={styles.midDelta}>
-              45,229.5 <Text style={{ color: COLORS.profitDark }}>+0.37%</Text>
+              {formatUnitPrice(perpsMidPrice).replace('$', '')}{' '}
+              <Text style={{ color: perpsChange.isPositive ? COLORS.profitDark : COLORS.loss }}>
+                {perpsChange.text}
+              </Text>
             </Text>
           </View>
-          {ORDERBOOK_BIDS.map((row, idx) => (
+          {perpsBids.map((row, idx) => (
             <View key={`bid-${idx}`} style={styles.obRow}>
               <View style={[styles.obDepthBid, { width: `${row.depth * 100}%` }]} />
               <Text style={styles.obBidPrice}>{row.price}</Text>
@@ -569,12 +620,22 @@ export const TradeScreen: React.FC = () => {
   };
 
   const renderSpotVariant = (isStocks: boolean) => {
-    const item = isStocks ? stockItem : memeItem;
+    const rawItem = isStocks ? stockItem : memeItem;
+    const liveSpotQuote = marketPrices[rawItem.symbol];
+    const liveSpotChange = liveSpotQuote ? formatChange24h(liveSpotQuote.change24h) : null;
+    const item = liveSpotQuote
+      ? {
+          ...rawItem,
+          price: formatUnitPrice(liveSpotQuote.price),
+          delta: liveSpotChange!.text,
+          isPos: liveSpotChange!.isPositive,
+        }
+      : rawItem;
     const paySymbolSpot = isStocks ? 'USDC' : 'USDT';
     const payColor = isStocks ? '#2775CA' : '#26A17B';
     const avail = isStocks ? usdcAvail : usdtAvail;
     const numeric = parseFloat(spotAmount || '0');
-    const unitNum = parseFloat(item.price.replace(/[^0-9.]/g, '')) || 1;
+    const unitNum = liveSpotQuote?.price || parseFloat(item.price.replace(/[^0-9.]/g, '')) || 1;
     const estTokens = numeric > 0 ? (numeric / unitNum).toFixed(4) : '0';
 
     return (
@@ -726,9 +787,9 @@ export const TradeScreen: React.FC = () => {
   };
 
   const searchPool = [
-    ...WATCHLIST_DATA.Perps.map((t) => ({ ...t, cat: 'Perps' as TradeTab })),
-    ...WATCHLIST_DATA.Stocks.map((t) => ({ ...t, cat: 'Stocks' as TradeTab })),
-    ...WATCHLIST_DATA.Memes.map((t) => ({ ...t, cat: 'Memes' as TradeTab })),
+    ...watchlistByTab.Perps.map((t) => ({ ...t, cat: 'Perps' as TradeTab })),
+    ...watchlistByTab.Stocks.map((t) => ({ ...t, cat: 'Stocks' as TradeTab })),
+    ...watchlistByTab.Memes.map((t) => ({ ...t, cat: 'Memes' as TradeTab })),
   ].filter(
     (t) =>
       !marketQuery.trim() ||

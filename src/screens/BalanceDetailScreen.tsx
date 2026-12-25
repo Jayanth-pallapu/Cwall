@@ -207,11 +207,11 @@ export const BalanceDetailScreen: React.FC = () => {
                 <View style={styles.assetLeft}>
                   <Text style={styles.assetSymbol}>{asset.symbol}</Text>
                   <Text style={styles.assetUnit}>
-                    {asset.unitPrice} · {asset.balance}
+                    {asset.unitPrice} · {asset.balance.replace(/,/g, '')}
                   </Text>
                 </View>
                 <View style={styles.assetRight}>
-                  <Text style={styles.assetUsd}>{balanceHidden ? '****' : asset.usdValue}</Text>
+                  <Text style={styles.assetUsd}>{balanceHidden ? '****' : asset.usdValue.replace(/,/g, '')}</Text>
                   <Text
                     style={[
                       styles.assetChange,
@@ -253,7 +253,7 @@ export const BalanceDetailScreen: React.FC = () => {
                     </Text>
                   </View>
                   <Text style={styles.legendVal}>
-                    {balanceHidden ? '****' : seg.usdLabel}
+                    {balanceHidden ? '****' : seg.usdLabel.replace(/,/g, '')}
                   </Text>
                 </View>
               ))}

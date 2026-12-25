@@ -115,7 +115,7 @@ export const WATCHLIST_DATA: Record<'Swap' | 'Perps' | 'Memes' | 'Stocks', Marke
 };
 
 export const PORTFOLIO_ASSETS: PortfolioAsset[] = [
-  { symbol: 'USDT', name: 'Tether', unitPrice: '$1.00', balance: '50,042.48 USDT', usdValue: '$50,042.48', change24h: '+0.01%', isPositive: true, color: '#26A17B' },
+  { symbol: 'USDT', name: 'Tether', unitPrice: '$0.9994', balance: '50,042.48 USDT', usdValue: '$50,012.45', change24h: '-0.01%', isPositive: false, color: '#26A17B' },
 ];
 
 export const RECEIVE_NETWORKS: NetworkOption[] = [
@@ -163,7 +163,7 @@ export const RECENT_RECIPIENTS: RecentRecipientItem[] = [
     id: 'rr1',
     address: '0x70e3D4a8B91c2F5e7012D4a6F8c9E1b2C3d4A567',
     displayTitle: '0x70e3D4...d4A567',
-    subtitle: 'BNB Smart Chain (BEP20) · 12-22',
+    subtitle: 'BNB Smart Chain (BEP20)',
     network: 'BNB Smart Chain (BEP20)',
     networkIcon: 'BNB',
     date: '12-22',
@@ -173,7 +173,7 @@ export const RECENT_RECIPIENTS: RecentRecipientItem[] = [
     id: 'rr2',
     address: '0x212f8A9c4E3b1D7f6a09C8B2E4d5A6f7C8e9B012',
     displayTitle: '0x212f8A...e9B012',
-    subtitle: 'BNB Smart Chain (BEP20) · 12-18',
+    subtitle: 'BNB Smart Chain (BEP20)',
     network: 'BNB Smart Chain (BEP20)',
     networkIcon: 'BNB',
     date: '12-18',
@@ -183,7 +183,7 @@ export const RECENT_RECIPIENTS: RecentRecipientItem[] = [
     id: 'rr3',
     address: '49201854',
     displayTitle: 'mah***@gmail.com',
-    subtitle: 'Cwallet ID: 49201854 · 12-10',
+    subtitle: 'Cwallet ID: 49201854',
     network: 'Cwallet ID',
     networkIcon: 'USDT',
     date: '12-10',

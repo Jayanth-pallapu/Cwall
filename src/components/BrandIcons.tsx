@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, View, Text, StyleSheet } from 'react-native';
 import Svg, {
   Path,
   Defs,
@@ -496,7 +496,13 @@ export const TokenBadge: React.FC<{
   size?: number;
   label?: string;
 }> = ({ symbol, color, size = 34, label }) => {
+  const [remoteFailed, setRemoteFailed] = useState(false);
   const Icon = getCryptoIcon(symbol);
+
+  useEffect(() => {
+    setRemoteFailed(false);
+  }, [symbol]);
+
   if (Icon) {
     return (
       <View
@@ -513,6 +519,31 @@ export const TokenBadge: React.FC<{
       </View>
     );
   }
+
+  const normalized = symbol.trim().toLowerCase();
+  if (normalized && !remoteFailed) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          overflow: 'hidden',
+          backgroundColor: color,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Image
+          source={{ uri: `https://assets.coincap.io/assets/icons/${normalized}@2x.png` }}
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+          resizeMode="cover"
+          onError={() => setRemoteFailed(true)}
+        />
+      </View>
+    );
+  }
+
   const txt = label ?? symbol.slice(0, 1).toUpperCase();
   return (
     <View

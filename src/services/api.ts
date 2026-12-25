@@ -1,4 +1,12 @@
-import { fetchLivePrices } from './markets';
+import {
+  fetchLivePrices,
+  fetchMarketSnapshot,
+  formatChange24h,
+  formatUnitPrice,
+  formatUsdValue,
+  MarketCoin,
+  MarketQuote,
+} from './markets';
 import { supabaseClient } from './supabase';
 
 export interface SupportAttachment {
@@ -38,42 +46,63 @@ function requireSupabase() {
   return supabaseClient;
 }
 
+export function buildPortfolioFromBalances(
+  balances: Array<{ asset_symbol: string; available: number | string | null; locked: number | string | null }>,
+  prices: Record<string, MarketQuote>,
+  coins: MarketCoin[] = []
+) {
+  let totalBalanceUsd = 0;
+  const coinMap = new Map(coins.map((c) => [c.symbol, c]));
+
+  const assets = (balances || []).map((row) => {
+    const symbol = row.asset_symbol;
+    const avail = Number(row.available || 0);
+    const quote = prices[symbol] || { price: 1, change24h: 0 };
+    const usdVal = avail * quote.price;
+    totalBalanceUsd += usdVal;
+
+    const coin = coinMap.get(symbol);
+    const meta = ASSET_META[symbol] || {
+      name: coin?.name || symbol,
+      color: coin?.color || '#374151',
+    };
+    const { text: change24h, isPositive } = formatChange24h(quote.change24h);
+    return {
+      symbol,
+      name: coin?.name || meta.name,
+      color: coin?.color || meta.color,
+      available: avail,
+      locked: Number(row.locked || 0),
+      unitPrice: formatUnitPrice(quote.price),
+      balance: `${avail < 0.00001 && avail > 0 ? '<0.000001' : avail.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${symbol}`,
+      usdValue: formatUsdValue(usdVal),
+      change24h,
+      isPositive,
+    };
+  });
+
+  return { totalBalanceUsd, assets };
+}
+
 export const api = {
   getWalletSummary: async (uid: string) => {
     const supabase = requireSupabase();
     const numUid = Number(uid);
 
-    const [{ data: balances, error }, prices] = await Promise.all([
+    const [{ data: balances, error }, snapshot] = await Promise.all([
       supabase.from('wallet_balances').select('asset_symbol, available, locked').eq('user_id', numUid),
-      fetchLivePrices(),
+      fetchMarketSnapshot(),
     ]);
 
     if (error) throw new Error(error.message);
 
-    let totalBalanceUsd = 0;
-    const assets = (balances || []).map((row) => {
-      const symbol = row.asset_symbol;
-      const avail = Number(row.available || 0);
-      const quote = prices[symbol] || { price: 1, change24h: 0 };
-      const usdVal = avail * quote.price;
-      totalBalanceUsd += usdVal;
+    const { totalBalanceUsd, assets } = buildPortfolioFromBalances(
+      balances || [],
+      snapshot.prices,
+      snapshot.coins
+    );
 
-      const meta = ASSET_META[symbol] || { name: symbol, color: '#374151' };
-      return {
-        symbol,
-        name: meta.name,
-        color: meta.color,
-        available: avail,
-        locked: Number(row.locked || 0),
-        unitPrice: `$${quote.price < 1 ? quote.price.toFixed(4) : quote.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`,
-        balance: `${avail < 0.00001 && avail > 0 ? '<0.000001' : avail.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${symbol}`,
-        usdValue: `$${usdVal < 0.01 && usdVal > 0 ? '0.01' : usdVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        change24h: `${quote.change24h >= 0 ? '+' : ''}${quote.change24h.toFixed(2)}%`,
-        isPositive: quote.change24h >= 0,
-      };
-    });
-
-    return { ok: true, totalBalanceUsd, assets };
+    return { ok: true, totalBalanceUsd, assets, market: snapshot };
   },
 
   sendTransfer: async (payload: { uid: string; recipient: string; asset: string; amount: number }) => {

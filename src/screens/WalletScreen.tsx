@@ -12,7 +12,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
-import { WATCHLIST_DATA } from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
 import { ServiceDuotoneIcon, Sparkline7D, TokenBadge } from '../components/BrandIcons';
 import { RootStackParamList } from '../navigation/types';
@@ -32,7 +31,7 @@ const SERVICE_ITEMS = [
 
 export const WalletScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { balanceHidden, toggleBalanceHidden, totalBalanceUsd, triggerHaptic, setTradeSubTab, openOAuthPrompt } = useAppState();
+  const { balanceHidden, toggleBalanceHidden, totalBalanceUsd, watchlistByTab, triggerHaptic, setTradeSubTab, openOAuthPrompt } = useAppState();
   const [marketTab, setMarketTab] = useState<MarketTab>('Swap');
   const formattedBal = totalBalanceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [balInt, balDec] = formattedBal.split('.');
@@ -97,7 +96,7 @@ export const WalletScreen: React.FC = () => {
     navigation.navigate('MainTabs', { screen: 'Trade' });
   };
 
-  const rows = WATCHLIST_DATA[marketTab];
+  const rows = watchlistByTab[marketTab];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>

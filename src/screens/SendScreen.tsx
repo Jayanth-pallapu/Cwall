@@ -166,7 +166,7 @@ export const SendScreen: React.FC = () => {
                   />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={styles.entryLabel}>{rec.displayTitle}</Text>
-                    <Text style={styles.entrySub}>{rec.subtitle}</Text>
+                    <Text style={styles.entrySub}>{rec.subtitle.replace(/\s*·\s*\d{2}-\d{2}$/, '')}</Text>
                   </View>
                 </TouchableOpacity>
               </React.Fragment>

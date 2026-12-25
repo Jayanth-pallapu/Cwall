@@ -1,16 +1,29 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   AddressBookEntry,
   CHAT_THREADS,
+  MarketToken,
   PORTFOLIO_ASSETS,
   PortfolioAsset,
   RECENT_RECIPIENTS,
   RecentRecipientItem,
   TRANSACTIONS_LIST,
   TransactionItem,
+  WATCHLIST_DATA,
 } from '../data/mockData';
-import { api } from '../services/api';
+import { api, buildPortfolioFromBalances } from '../services/api';
+import {
+  buildWatchlistByTab,
+  FALLBACK_PRICES,
+  fetchMarketSnapshot,
+  MarketCoin,
+  MarketQuote,
+  normalizeRealtimeCoinRow,
+  subscribeBinanceLivePrices,
+  WatchlistTab,
+} from '../services/markets';
 import { supabaseClient } from '../services/supabase';
 import { ToastBanner } from '../components/Animations';
 
@@ -51,6 +64,10 @@ interface AppStateContextValue {
   toggleBalanceHidden: () => void;
   totalBalanceUsd: number;
   portfolioAssets: PortfolioAsset[];
+  marketPrices: Record<string, MarketQuote>;
+  marketCoins: MarketCoin[];
+  watchlistByTab: Record<WatchlistTab, MarketToken[]>;
+  pricesUpdatedAt: string | null;
   transactions: TransactionItem[];
   perpsPositions: any[];
   backendLive: boolean;
@@ -125,11 +142,18 @@ const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [balanceHidden, setBalanceHidden] = useState(false);
-  const [totalBalanceUsd, setTotalBalanceUsd] = useState(50042.48);
+  const [totalBalanceUsd, setTotalBalanceUsd] = useState(50012.45);
   const [portfolioAssets, setPortfolioAssets] = useState<PortfolioAsset[]>(PORTFOLIO_ASSETS);
+  const [marketPrices, setMarketPrices] = useState<Record<string, MarketQuote>>(FALLBACK_PRICES);
+  const [marketCoins, setMarketCoins] = useState<MarketCoin[]>([]);
+  const [watchlistByTab, setWatchlistByTab] = useState<Record<WatchlistTab, MarketToken[]>>(WATCHLIST_DATA);
+  const [pricesUpdatedAt, setPricesUpdatedAt] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<TransactionItem[]>(TRANSACTIONS_LIST);
   const [perpsPositions, setPerpsPositions] = useState<any[]>([]);
   const [backendLive, setBackendLive] = useState(false);
+  const rawBalancesRef = useRef<
+    Array<{ asset_symbol: string; available: number; locked: number }>
+  >([]);
 
   const [localCurrency, setLocalCurrencyState] = useState('USD');
   const [language, setLanguageState] = useState('en');
@@ -213,7 +237,20 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ]);
 
       setTotalBalanceUsd(summary.totalBalanceUsd);
-      if (summary.assets?.length) setPortfolioAssets(summary.assets);
+      if (summary.assets?.length) {
+        setPortfolioAssets(summary.assets);
+        rawBalancesRef.current = summary.assets.map((a) => ({
+          asset_symbol: a.symbol,
+          available: a.available,
+          locked: a.locked,
+        }));
+      }
+      if (summary.market) {
+        setMarketPrices(summary.market.prices);
+        setMarketCoins(summary.market.coins);
+        setWatchlistByTab(summary.market.watchlistByTab);
+        setPricesUpdatedAt(summary.market.lastUpdatedAt);
+      }
       if (txRes.transactions) setTransactions(txRes.transactions);
       if (perpsRes.positions) setPerpsPositions(perpsRes.positions);
       if (profileRes.user) {
@@ -223,7 +260,16 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       setBackendLive(true);
     } catch {
-      // Fallback gracefully to local mock state when backend/env is not yet configured
+      // Even if wallet queries fail, still attempt live market prices
+      try {
+        const snapshot = await fetchMarketSnapshot();
+        setMarketPrices(snapshot.prices);
+        setMarketCoins(snapshot.coins);
+        setWatchlistByTab(snapshot.watchlistByTab);
+        setPricesUpdatedAt(snapshot.lastUpdatedAt);
+      } catch {
+        // Fallback gracefully to local mock state when backend/env is not yet configured
+      }
     }
   }, [currentAccount.uid]);
 
@@ -249,12 +295,129 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           refreshBackendData();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'coin_prices' },
+        (payload) => {
+          // Apply manual Supabase pushes directly so Binance doesn't overwrite them immediately
+          if (payload.eventType === 'DELETE') {
+            const oldRow = payload.old as Record<string, unknown>;
+            const symbol = oldRow?.symbol ? String(oldRow.symbol) : null;
+            if (!symbol) return;
+            setMarketCoins((prev) => {
+              const nextCoins = prev.filter((c) => c.symbol !== symbol);
+              setWatchlistByTab(buildWatchlistByTab(nextCoins));
+              return nextCoins;
+            });
+            return;
+          }
+
+          const updatedCoin = normalizeRealtimeCoinRow(payload.new as Record<string, unknown>);
+          setPricesUpdatedAt(updatedCoin.updatedAt || new Date().toISOString());
+
+          setMarketCoins((prev) => {
+            const idx = prev.findIndex((c) => c.symbol === updatedCoin.symbol);
+            const nextCoins =
+              idx >= 0
+                ? prev.map((c, i) => (i === idx ? updatedCoin : c))
+                : [...prev, updatedCoin];
+            setWatchlistByTab(buildWatchlistByTab(nextCoins));
+
+            setMarketPrices((prevPrices) => {
+              const nextPrices: Record<string, MarketQuote> = {
+                ...prevPrices,
+                [updatedCoin.symbol]: {
+                  price: updatedCoin.price,
+                  change24h: updatedCoin.change24h,
+                },
+              };
+              if (rawBalancesRef.current.length > 0) {
+                const { totalBalanceUsd: nextTotal, assets: nextAssets } = buildPortfolioFromBalances(
+                  rawBalancesRef.current,
+                  nextPrices,
+                  nextCoins
+                );
+                setTotalBalanceUsd(nextTotal);
+                setPortfolioAssets(nextAssets);
+              }
+              return nextPrices;
+            });
+
+            return nextCoins;
+          });
+        }
+      )
       .subscribe();
 
     return () => {
       supabaseClient?.removeChannel(channel);
     };
   }, [currentAccount.uid, refreshBackendData]);
+
+  // Real-time Binance WebSocket price stream (auto-pauses in background)
+  const marketSymbolsKey = marketCoins.map((c) => c.symbol).sort().join(',');
+  useEffect(() => {
+    const extraSymbols = marketSymbolsKey ? marketSymbolsKey.split(',') : [];
+    let unsubscribe: (() => void) | null = null;
+
+    const startStream = () => {
+      if (unsubscribe) return;
+      unsubscribe = subscribeBinanceLivePrices(extraSymbols, (quotes, updatedAt) => {
+        setPricesUpdatedAt(updatedAt);
+        setMarketPrices((prevPrices) => {
+          const nextPrices: Record<string, MarketQuote> = { ...prevPrices, ...quotes };
+          setMarketCoins((prevCoins) => {
+            if (prevCoins.length === 0) return prevCoins;
+            let changed = false;
+            const nextCoins = prevCoins.map((coin) => {
+              const q = quotes[coin.symbol];
+              if (!q) return coin;
+              if (coin.price === q.price && coin.change24h === q.change24h) return coin;
+              changed = true;
+              return { ...coin, price: q.price, change24h: q.change24h, updatedAt };
+            });
+            if (changed) {
+              setWatchlistByTab(buildWatchlistByTab(nextCoins));
+            }
+            if (rawBalancesRef.current.length > 0) {
+              const { totalBalanceUsd: nextTotal, assets: nextAssets } = buildPortfolioFromBalances(
+                rawBalancesRef.current,
+                nextPrices,
+                nextCoins
+              );
+              setTotalBalanceUsd(nextTotal);
+              setPortfolioAssets(nextAssets);
+            }
+            return changed ? nextCoins : prevCoins;
+          });
+          return nextPrices;
+        });
+      });
+    };
+
+    const stopStream = () => {
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
+      }
+    };
+
+    startStream();
+
+    const handleAppState = (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        startStream();
+      } else {
+        stopStream();
+      }
+    };
+
+    const sub = AppState.addEventListener('change', handleAppState);
+    return () => {
+      sub.remove();
+      stopStream();
+    };
+  }, [marketSymbolsKey]);
 
   const triggerHaptic = (style = Haptics.ImpactFeedbackStyle.Light) => {
     if (hapticEnabled) {
@@ -390,7 +553,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         address: recipient,
         displayTitle:
           recipient.length > 16 ? `${recipient.slice(0, 8)}...${recipient.slice(-6)}` : recipient,
-        subtitle: `BNB Smart Chain (BEP20) · 12-25`,
+        subtitle: 'BNB Smart Chain (BEP20)',
         network: 'BNB Smart Chain (BEP20)',
         networkIcon: 'BNB',
         date: '12-25',
@@ -465,6 +628,10 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleBalanceHidden,
         totalBalanceUsd,
         portfolioAssets,
+        marketPrices,
+        marketCoins,
+        watchlistByTab,
+        pricesUpdatedAt,
         transactions,
         perpsPositions,
         backendLive,

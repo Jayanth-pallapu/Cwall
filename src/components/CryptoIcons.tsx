@@ -8,6 +8,7 @@ import Svg, {
   Polygon,
   Rect,
   Stop,
+  Text as SvgText,
 } from 'react-native-svg';
 
 export type CryptoIconComponent = React.FC<{ size?: number }>;
@@ -259,6 +260,129 @@ const LineaIcon: CryptoIconComponent = ({ size = 34 }) => (
   </Svg>
 );
 
+const AsterIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Defs>
+      <LinearGradient id="asterG" x1="0" y1="0" x2="1" y2="1">
+        <Stop offset="0%" stopColor="#FBBF24" />
+        <Stop offset="100%" stopColor="#D97706" />
+      </LinearGradient>
+    </Defs>
+    <Circle cx="32" cy="32" r="32" fill="url(#asterG)" />
+    <Polygon points="32,12 37.5,26.5 52,32 37.5,37.5 32,52 26.5,37.5 12,32 26.5,26.5" fill="#111111" />
+    <Circle cx="32" cy="32" r="4.5" fill="#FBBF24" />
+  </Svg>
+);
+
+const XauIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Defs>
+      <LinearGradient id="xauG" x1="0" y1="0" x2="1" y2="1">
+        <Stop offset="0%" stopColor="#FCD34D" />
+        <Stop offset="100%" stopColor="#B45309" />
+      </LinearGradient>
+    </Defs>
+    <Circle cx="32" cy="32" r="32" fill="url(#xauG)" />
+    <Polygon points="21,40 26,24 38,24 43,40" fill="#FEF3C7" stroke="#92400E" strokeWidth="1.5" />
+    <SvgText x="32" y="36" fill="#78350F" fontSize="11" fontWeight="800" textAnchor="middle">
+      Au
+    </SvgText>
+  </Svg>
+);
+
+const NeetIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#1F2937" />
+    <Path d="M21 43V21l22 22V21" fill="none" stroke="#34D399" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+const GriffainIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#0F172A" />
+    <Path d="M43 24a14 14 0 1 0 1 16v-8H32" fill="none" stroke="#F8FAFC" strokeWidth="5.2" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+const JellyJellyIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Defs>
+      <LinearGradient id="jellyG" x1="0" y1="0" x2="1" y2="1">
+        <Stop offset="0%" stopColor="#A78BFA" />
+        <Stop offset="100%" stopColor="#6D28D9" />
+      </LinearGradient>
+    </Defs>
+    <Circle cx="32" cy="32" r="32" fill="url(#jellyG)" />
+    <Path d="M20 33c0-8 5.4-14 12-14s12 6 12 14H20z" fill="#F5F3FF" />
+    <Path d="M23 36c1 5-1 7 0 10M29 36c-1 5 1 7 0 10M35 36c1 5-1 7 0 10M41 36c-1 5 1 7 0 10" fill="none" stroke="#F5F3FF" strokeWidth="2.8" strokeLinecap="round" />
+  </Svg>
+);
+
+const CardsIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#DC2626" />
+    <Rect x="18" y="19" width="20" height="27" rx="3.5" fill="#FEE2E2" transform="rotate(-10 28 32)" />
+    <Rect x="26" y="18" width="20" height="27" rx="3.5" fill="#FFFFFF" stroke="#B91C1C" strokeWidth="1.5" transform="rotate(8 36 31)" />
+    <Polygon points="36,25 40,31.5 36,38 32,31.5" fill="#DC2626" transform="rotate(8 36 31)" />
+  </Svg>
+);
+
+const MsftxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#0F172A" />
+    <Rect x="19" y="19" width="12" height="12" rx="1.5" fill="#F25022" />
+    <Rect x="33" y="19" width="12" height="12" rx="1.5" fill="#7FBA00" />
+    <Rect x="19" y="33" width="12" height="12" rx="1.5" fill="#00A4EF" />
+    <Rect x="33" y="33" width="12" height="12" rx="1.5" fill="#FFB900" />
+  </Svg>
+);
+
+const MetaxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#1D4ED8" />
+    <Path
+      d="M17 34c0-7 4-11 7.5-11 4.2 0 6.5 4.2 7.5 6.8 1-2.6 3.3-6.8 7.5-6.8C43 23 47 27 47 34s-3.5 9-6.8 9c-3.8 0-6-4-8.2-8.2-2.2 4.2-4.4 8.2-8.2 8.2-3.3 0-6.8-2-6.8-9z"
+      fill="none"
+      stroke="#FFFFFF"
+      strokeWidth="4.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+const QqqxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#991B1B" />
+    <Circle cx="31" cy="30" r="12" fill="none" stroke="#FFFFFF" strokeWidth="4.8" />
+    <Path d="M37 37l8 8" stroke="#FFFFFF" strokeWidth="4.8" strokeLinecap="round" />
+  </Svg>
+);
+
+const GooglxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#FFFFFF" />
+    <Path d="M46 32.5c0-1-.1-2-.3-2.9H32v5.8h7.9c-.4 1.9-1.4 3.5-3 4.6v3.8h4.8c2.8-2.6 4.3-6.4 4.3-11.3z" fill="#4285F4" />
+    <Path d="M32 47c4 0 7.3-1.3 9.7-3.5l-4.8-3.8c-1.3.9-3 1.4-4.9 1.4-3.8 0-7-2.6-8.1-6H19v3.9C21.4 43.9 26.3 47 32 47z" fill="#34A853" />
+    <Path d="M23.9 35.1c-.3-.9-.5-2-.5-3.1s.2-2.2.5-3.1V25H19c-1 2-1.6 4.4-1.6 7s.6 5 1.6 7l4.9-3.9z" fill="#FBBC05" />
+    <Path d="M32 22.9c2.2 0 4.1.8 5.7 2.2l4.2-4.2C39.3 18.5 36 17 32 17c-5.7 0-10.6 3.1-13 7.9l4.9 3.9c1.1-3.4 4.3-5.9 8.1-5.9z" fill="#EA4335" />
+  </Svg>
+);
+
+const NvdaxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#76B900" />
+    <Path
+      d="M16 32c4-8 10-12 16-12 7 0 12 4 16 12-4 8-10 12-16 12-7 0-12-4-16-12z"
+      fill="none"
+      stroke="#FFFFFF"
+      strokeWidth="3.8"
+      strokeLinejoin="round"
+    />
+    <Circle cx="32" cy="32" r="5.5" fill="#FFFFFF" />
+  </Svg>
+);
+
 export const CRYPTO_ICON_MAP: Record<string, CryptoIconComponent> = {
   BTC: BtcIcon,
   ETH: EthIcon,
@@ -278,7 +402,18 @@ export const CRYPTO_ICON_MAP: Record<string, CryptoIconComponent> = {
   WLD: WldIcon,
   PENDLE: PendleIcon,
   HYPE: HypeIcon,
+  ASTER: AsterIcon,
+  XAU: XauIcon,
+  NEET: NeetIcon,
+  GRIFFAIN: GriffainIcon,
+  JELLYJELLY: JellyJellyIcon,
+  CARDS: CardsIcon,
   SPYX: SpyxIcon,
+  MSFTX: MsftxIcon,
+  METAX: MetaxIcon,
+  QQQX: QqqxIcon,
+  GOOGLX: GooglxIcon,
+  NVDAX: NvdaxIcon,
   PUMPFUN: PumpfunIcon,
   BASE: BaseIcon,
   ARB: ArbIcon,

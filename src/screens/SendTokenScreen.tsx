@@ -78,7 +78,7 @@ export const SendTokenScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'SendToken'>>();
   const insets = useSafeAreaInsets();
-  const { portfolioAssets, executeSend, triggerHaptic, showToast } = useAppState();
+  const { portfolioAssets, marketPrices, executeSend, triggerHaptic, showToast } = useAppState();
 
   const [selectedSymbol, setSelectedSymbol] = useState(route.params.symbol || 'USDT');
   const networksForCoin = useMemo(
@@ -142,7 +142,8 @@ export const SendTokenScreen: React.FC = () => {
 
   const numericAmount = useMemo(() => evaluateExpression(expr), [expr]);
   const exceedsBalance = numericAmount > availableBalance && expr.length > 0;
-  const usdEstimate = numericAmount * tokenMeta.unitUsd;
+  const unitUsd = marketPrices[selectedSymbol]?.price ?? tokenMeta.unitUsd;
+  const usdEstimate = numericAmount * unitUsd;
 
   const handleKeyPress = (key: string) => {
     triggerHaptic();
