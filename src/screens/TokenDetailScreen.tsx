@@ -1,17 +1,50 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  LayoutAnimation,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  UIManager,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import { COLORS, RADII } from '../theme/tokens';
+import { TOKEN_CHART_SERIES, TOKEN_MARKET_STATS } from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
 import { TokenBadge } from '../components/BrandIcons';
+import { ScreenSkeletonLoader, useBriefSkeleton } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+type Timeframe = '24H' | '1W' | '1M' | '1Y' | 'All';
+const TIMEFRAMES: Timeframe[] = ['24H', '1W', '1M', '1Y', 'All'];
 
 function parseUsd(val: string): number {
   const n = parseFloat(String(val).replace(/[^0-9.-]/g, ''));
   return Number.isFinite(n) ? n : 0;
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatTxTimestamp(dateStr: string, timeStr?: string): string {
+  const parts = dateStr.split('-');
+  if (parts.length === 2) {
+    const mIdx = parseInt(parts[0], 10) - 1;
+    const day = parseInt(parts[1], 10);
+    if (MONTH_NAMES[mIdx] && !Number.isNaN(day)) {
+      return `${MONTH_NAMES[mIdx]} ${day}, ${timeStr || '21:05'}`;
+    }
+  }
+  return dateStr;
 }
 
 export const TokenDetailScreen: React.FC = () => {
@@ -26,7 +59,12 @@ export const TokenDetailScreen: React.FC = () => {
     setTradeSubTab,
   } = useAppState();
 
-  const [priceOpen, setPriceOpen] = useState(true);
+  // Collapsed by default on screen entry matching 00:05.5–00:07.0
+  const [priceExpanded, setPriceExpanded] = useState(false);
+  const [timeframe, setTimeframe] = useState<Timeframe>('24H');
+  const [marketDataExpanded, setMarketDataExpanded] = useState(false);
+
+  const chartLoading = useBriefSkeleton(330, `${priceExpanded}-${timeframe}`);
 
   const asset = useMemo(
     () =>
@@ -43,10 +81,61 @@ export const TokenDetailScreen: React.FC = () => {
     [portfolioAssets, route.params.symbol]
   );
 
-  const displayName = asset.symbol === 'USDT' ? 'Tether USD' : asset.name;
+  const displayName = asset.symbol.toUpperCase() === 'USDT' ? 'Tether USD' : asset.name;
   const usdNum = parseUsd(asset.usdValue);
   const pctNum = parseFloat(String(asset.change24h).replace(/[^0-9.-]/g, '')) || 0;
   const deltaUsd = usdNum * (pctNum / 100);
+
+  const chartSeries = TOKEN_CHART_SERIES[timeframe];
+  const marketStats = TOKEN_MARKET_STATS[asset.symbol.toUpperCase()] ?? {
+    marketCap: '$184.22B',
+    circulatingSupply: `184.29B ${asset.symbol}`,
+    totalSupply: `189.76B ${asset.symbol}`,
+    volume24h: '$60.15B',
+  };
+
+  const chartGeometry = useMemo(() => {
+    const w = 310;
+    const h = 136;
+    const padTop = 22;
+    const padBot = 22;
+    const usableH = h - padTop - padBot;
+    const pts = chartSeries.points;
+    const stepX = w / (pts.length - 1);
+
+    let maxVal = -Infinity;
+    let minVal = Infinity;
+    let maxIdx = 0;
+    let minIdx = 0;
+
+    pts.forEach((v, idx) => {
+      if (v > maxVal) {
+        maxVal = v;
+        maxIdx = idx;
+      }
+      if (v < minVal) {
+        minVal = v;
+        minIdx = idx;
+      }
+    });
+
+    const coords = pts.map((v, idx) => ({
+      x: idx * stepX,
+      y: padTop + (1 - v) * usableH,
+    }));
+
+    const d = coords
+      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+      .join(' ');
+
+    return {
+      w,
+      h,
+      d,
+      highPt: coords[maxIdx],
+      lowPt: coords[minIdx],
+    };
+  }, [chartSeries]);
 
   const tokenHistory = useMemo(
     () =>
@@ -55,6 +144,18 @@ export const TokenDetailScreen: React.FC = () => {
         .slice(0, 6),
     [transactions, asset.symbol]
   );
+
+  const handleTogglePriceCard = () => {
+    triggerHaptic();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setPriceExpanded((prev) => !prev);
+  };
+
+  const handleToggleMarketData = () => {
+    triggerHaptic();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setMarketDataExpanded((prev) => !prev);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -106,21 +207,20 @@ export const TokenDetailScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* Price Card */}
-        <TouchableOpacity
-          style={styles.card}
-          activeOpacity={0.8}
-          onPress={() => setPriceOpen((o) => !o)}
-        >
-          <View style={styles.priceHeader}>
-            <Text style={styles.priceLabel}>{asset.symbol} price · USD</Text>
-            <Ionicons
-              name={priceOpen ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={COLORS.textSecondary}
-            />
-          </View>
-          {priceOpen && (
+        {/* Collapsible Price & Interactive Chart Card (00:05.5–00:15.5) */}
+        <View style={styles.card}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleTogglePriceCard}
+          >
+            <View style={styles.priceHeader}>
+              <Text style={styles.priceLabel}>{asset.symbol} price · USD</Text>
+              <Ionicons
+                name={priceExpanded ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={COLORS.textSecondary}
+              />
+            </View>
             <View style={{ marginTop: 6 }}>
               <Text style={styles.priceValue}>{asset.unitPrice}</Text>
               <Text
@@ -129,17 +229,92 @@ export const TokenDetailScreen: React.FC = () => {
                   { color: asset.isPositive ? COLORS.profitDark : COLORS.lossDark },
                 ]}
               >
-                {asset.change24h} · 24h
+                {priceExpanded ? `${chartSeries.change} · ${timeframe}` : `${asset.change24h} · 24h`}
               </Text>
             </View>
+          </TouchableOpacity>
+
+          {priceExpanded && (
+            <View style={styles.chartSection}>
+              {chartLoading ? (
+                <ScreenSkeletonLoader variant="chart" />
+              ) : (
+                <View style={styles.svgChartWrap}>
+                  <Svg
+                    width="100%"
+                    height={chartGeometry.h}
+                    viewBox={`0 0 ${chartGeometry.w} ${chartGeometry.h}`}
+                  >
+                    <Line
+                      x1="0"
+                      y1={chartGeometry.h * 0.55}
+                      x2={chartGeometry.w}
+                      y2={chartGeometry.h * 0.55}
+                      stroke="#E5E7EB"
+                      strokeWidth="1"
+                      strokeDasharray="4 4"
+                    />
+                    <Path
+                      d={chartGeometry.d}
+                      fill="none"
+                      stroke="#16A34A"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <SvgText
+                      x={Math.min(Math.max(chartGeometry.highPt.x, 26), chartGeometry.w - 28)}
+                      y={Math.max(chartGeometry.highPt.y - 7, 12)}
+                      fontSize="10.5"
+                      fill="#6B7280"
+                      fontWeight="600"
+                      textAnchor="middle"
+                    >
+                      {chartSeries.high}
+                    </SvgText>
+                    <SvgText
+                      x={Math.min(Math.max(chartGeometry.lowPt.x, 26), chartGeometry.w - 28)}
+                      y={Math.min(chartGeometry.lowPt.y + 14, chartGeometry.h - 4)}
+                      fontSize="10.5"
+                      fill="#6B7280"
+                      fontWeight="600"
+                      textAnchor="middle"
+                    >
+                      {chartSeries.low}
+                    </SvgText>
+                  </Svg>
+                </View>
+              )}
+
+              <View style={styles.timeframeRow}>
+                {TIMEFRAMES.map((tf) => {
+                  const active = timeframe === tf;
+                  return (
+                    <TouchableOpacity
+                      key={tf}
+                      style={[styles.tfPill, active && styles.tfPillActive]}
+                      onPress={() => {
+                        triggerHaptic();
+                        setTimeframe(tf);
+                      }}
+                    >
+                      <Text style={[styles.tfText, active && styles.tfTextActive]}>{tf}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
           )}
-        </TouchableOpacity>
+        </View>
 
         {/* 4 Action Circles */}
         <View style={styles.actionsRow}>
           <TouchableOpacity
             style={styles.actionItem}
-            onPress={() => { triggerHaptic(); navigation.navigate('Receive'); }}
+            onPress={() => {
+              triggerHaptic();
+              navigation.navigate('Receive');
+            }}
           >
             <View style={styles.actionCircle}>
               <Ionicons name="download-outline" size={21} color={COLORS.textPrimary} />
@@ -148,7 +323,10 @@ export const TokenDetailScreen: React.FC = () => {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionItem}
-            onPress={() => { triggerHaptic(); navigation.navigate('Send'); }}
+            onPress={() => {
+              triggerHaptic();
+              navigation.navigate('Send');
+            }}
           >
             <View style={styles.actionCircle}>
               <Ionicons name="arrow-up-circle-outline" size={22} color={COLORS.textPrimary} />
@@ -170,7 +348,10 @@ export const TokenDetailScreen: React.FC = () => {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionItem}
-            onPress={() => { triggerHaptic(); navigation.navigate('BuySell'); }}
+            onPress={() => {
+              triggerHaptic();
+              navigation.navigate('BuySell');
+            }}
           >
             <View style={styles.actionCircle}>
               <Ionicons name="bag-handle-outline" size={20} color={COLORS.textPrimary} />
@@ -212,29 +393,40 @@ export const TokenDetailScreen: React.FC = () => {
           ) : (
             tokenHistory.map((tx, idx) => {
               const isRecv = tx.direction === 'Receive';
+              const isSwap = tx.title.toLowerCase().includes('swap');
+              const cleanAmt = tx.subtitle
+                .replace(/^(Receive|Send|Buy|Sell|Card top-up|CozyCard payment)\s+/i, isRecv ? '+' : '-')
+                .replace(/\s+Succeeded$/i, '');
+
               return (
                 <React.Fragment key={tx.id}>
                   {idx > 0 && <View style={styles.divider} />}
                   <View style={styles.txRow}>
                     <View style={styles.txIcon}>
                       <Ionicons
-                        name={isRecv ? 'download-outline' : 'arrow-up-outline'}
+                        name={
+                          isSwap
+                            ? 'swap-horizontal'
+                            : isRecv
+                            ? 'arrow-down-outline'
+                            : 'arrow-up-outline'
+                        }
                         size={17}
-                        color={isRecv ? COLORS.profitDark : COLORS.lossDark}
+                        color={COLORS.textPrimary}
                       />
                     </View>
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={styles.txTitle}>{tx.title}</Text>
-                      <Text style={styles.txDate}>{tx.date}</Text>
+                      <Text style={styles.txDate}>{formatTxTimestamp(tx.date, tx.time)}</Text>
                     </View>
                     <Text
                       style={[
                         styles.txSub,
-                        { color: isRecv ? COLORS.profitDark : COLORS.lossDark },
+                        { color: isRecv ? COLORS.profitDark : COLORS.textPrimary },
                       ]}
                       numberOfLines={1}
                     >
-                      {tx.subtitle.replace(/^(Receive|Send|Buy|Sell|Card top-up|CozyCard payment)\s+/i, isRecv ? '+' : '-').replace(/\s+Succeeded$/i, '')}
+                      {cleanAmt}
                     </Text>
                   </View>
                 </React.Fragment>
@@ -243,7 +435,7 @@ export const TokenDetailScreen: React.FC = () => {
           )}
         </View>
 
-        {/* Bottom Info Card */}
+        {/* Inline Expandable Market Data Info Card (00:17.0–00:18.5) */}
         <View style={[styles.card, { marginTop: 4 }]}>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Token</Text>
@@ -252,15 +444,46 @@ export const TokenDetailScreen: React.FC = () => {
           <View style={styles.divider} />
           <TouchableOpacity
             style={styles.infoRow}
-            onPress={() => {
-              triggerHaptic();
-              setTradeSubTab('Swap');
-              navigation.navigate('MainTabs', { screen: 'Trade' });
-            }}
+            activeOpacity={0.7}
+            onPress={handleToggleMarketData}
           >
             <Text style={styles.infoLabel}>Market data</Text>
-            <Text style={styles.infoVal}>View details ›</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={styles.infoActionText}>
+                {marketDataExpanded ? 'Hide' : 'View details'}
+              </Text>
+              <Ionicons
+                name={marketDataExpanded ? 'chevron-up' : 'chevron-forward'}
+                size={14}
+                color={COLORS.textSecondary}
+              />
+            </View>
           </TouchableOpacity>
+
+          {marketDataExpanded && (
+            <View style={styles.marketStatsWrap}>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Market cap</Text>
+                <Text style={styles.infoVal}>{marketStats.marketCap}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Circulating supply</Text>
+                <Text style={styles.infoVal}>{marketStats.circulatingSupply}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Total supply</Text>
+                <Text style={styles.infoVal}>{marketStats.totalSupply}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>24h volume</Text>
+                <Text style={styles.infoVal}>{marketStats.volume24h}</Text>
+              </View>
+            </View>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -306,6 +529,36 @@ const styles = StyleSheet.create({
   priceLabel: { fontSize: 13, fontWeight: '500', color: COLORS.textSecondary },
   priceValue: { fontSize: 28, fontWeight: '800', color: COLORS.textPrimary, fontVariant: ['tabular-nums'] },
   priceChange: { fontSize: 13, fontWeight: '600', marginTop: 2 },
+  chartSection: {
+    marginTop: 12,
+  },
+  svgChartWrap: {
+    height: 146,
+    justifyContent: 'center',
+  },
+  timeframeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 6,
+  },
+  tfPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  tfPillActive: {
+    backgroundColor: '#F3F4F6',
+  },
+  tfText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  tfTextActive: {
+    color: COLORS.textPrimary,
+    fontWeight: '700',
+  },
   actionsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -351,24 +604,28 @@ const styles = StyleSheet.create({
   livesUsd: { fontSize: 12, color: COLORS.textSecondary, marginTop: 1, fontVariant: ['tabular-nums'] },
   txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   txIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  txTitle: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
-  txDate: { fontSize: 12, color: COLORS.textSecondary, marginTop: 1 },
-  txSub: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  txTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
+  txDate: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  txSub: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   divider: { height: 1, backgroundColor: '#F3F4F6' },
   emptyText: { textAlign: 'center', color: COLORS.textSecondary, fontSize: 13, paddingVertical: 14 },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   infoLabel: { fontSize: 14, color: COLORS.textSecondary },
-  infoVal: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
+  infoVal: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary, fontVariant: ['tabular-nums'] },
+  infoActionText: { fontSize: 14, fontWeight: '600', color: COLORS.textSecondary },
+  marketStatsWrap: {
+    marginTop: 2,
+  },
 });

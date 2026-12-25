@@ -1,6 +1,23 @@
 import { fetchLivePrices } from './markets';
 import { supabaseClient } from './supabase';
 
+export interface SupportAttachment {
+  path: string;
+  url: string;
+  width?: number;
+  height?: number;
+  mime_type?: string;
+}
+
+export interface SupportMessageRecord {
+  id: string;
+  user_id: number;
+  sender_role: 'user' | 'agent';
+  body: string;
+  attachments: SupportAttachment[];
+  created_at: string;
+}
+
 const ASSET_META: Record<string, { name: string; color: string }> = {
   USDT: { name: 'Tether', color: '#26A17B' },
   DOGE: { name: 'Dogecoin', color: '#C2A633' },
@@ -266,5 +283,81 @@ export const api = {
 
     if (error) throw new Error(error.message);
     return { ok: true };
+  },
+
+  getSupportMessages: async (uid: string) => {
+    const supabase = requireSupabase();
+    const { data, error } = await supabase
+      .from('support_messages')
+      .select('id, user_id, sender_role, body, attachments, created_at')
+      .eq('user_id', Number(uid))
+      .order('created_at', { ascending: true })
+      .limit(100);
+
+    if (error) throw new Error(error.message);
+    const messages: SupportMessageRecord[] = (data || []).map((row) => ({
+      id: row.id,
+      user_id: Number(row.user_id),
+      sender_role: row.sender_role === 'agent' ? 'agent' : 'user',
+      body: row.body || '',
+      attachments: Array.isArray(row.attachments) ? (row.attachments as SupportAttachment[]) : [],
+      created_at: row.created_at,
+    }));
+
+    return { ok: true, messages };
+  },
+
+  uploadSupportImage: async (
+    uid: string,
+    file: { uri: string; mimeType?: string | null; fileName?: string | null; width?: number; height?: number },
+    index = 0
+  ): Promise<SupportAttachment> => {
+    const supabase = requireSupabase();
+    const mimeType = file.mimeType || 'image/jpeg';
+    const ext = mimeType.includes('png')
+      ? 'png'
+      : mimeType.includes('webp')
+        ? 'webp'
+        : mimeType.includes('heic')
+          ? 'heic'
+          : 'jpg';
+    const path = `${uid}/${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+    const response = await fetch(file.uri);
+    const buffer = await response.arrayBuffer();
+
+    const { error } = await supabase.storage
+      .from('support-attachments')
+      .upload(path, buffer, {
+        contentType: mimeType,
+        upsert: false,
+      });
+
+    if (error) throw new Error(error.message);
+
+    const { data: pub } = supabase.storage.from('support-attachments').getPublicUrl(path);
+    return {
+      path,
+      url: pub.publicUrl,
+      width: file.width,
+      height: file.height,
+      mime_type: mimeType,
+    };
+  },
+
+  sendSupportMessage: async (payload: {
+    uid: string;
+    body: string;
+    attachments: SupportAttachment[];
+  }) => {
+    const supabase = requireSupabase();
+    const { data, error } = await supabase.rpc('rpc_create_support_message', {
+      p_uid: Number(payload.uid),
+      p_body: payload.body,
+      p_attachments: payload.attachments,
+    });
+
+    if (error) throw new Error(error.message);
+    return { ok: true, message: data as SupportMessageRecord };
   },
 };

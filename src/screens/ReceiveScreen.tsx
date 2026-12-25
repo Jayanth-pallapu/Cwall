@@ -1,43 +1,91 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Alert } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  LayoutChangeEvent,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
-import { RECEIVE_NETWORKS } from '../data/mockData';
-import { TokenBadge } from '../components/BrandIcons';
+import { COIN_RECEIVE_NETWORKS } from '../data/mockData';
+import { CwalletRoundedBadge, TokenBadge } from '../components/BrandIcons';
+import { AnimatedBottomSheet } from '../components/Animations';
+import { QrCodeMatrix, SharePosterModal } from '../components/QrCodeMatrix';
 import { useAppState } from '../context/AppStateContext';
+import { RootStackParamList } from '../navigation/types';
 
 const QUICK_COINS = [
-  { symbol: 'USDT', color: '#26A17B' },
-  { symbol: 'BTC', color: '#F7931A' },
-  { symbol: 'ETH', color: '#627EEA' },
-  { symbol: 'USDC', color: '#2775CA' },
-  { symbol: 'SOL', color: '#141414' },
+  { symbol: 'USDT', name: 'Tether USD', color: '#26A17B' },
+  { symbol: 'BTC', name: 'Bitcoin', color: '#F7931A' },
+  { symbol: 'ETH', name: 'Ethereum', color: '#627EEA' },
+  { symbol: 'USDC', name: 'USD Coin', color: '#2775CA' },
+  { symbol: 'SOL', name: 'Solana', color: '#141414' },
+];
+
+const ALL_COINS = [
+  ...QUICK_COINS,
+  { symbol: 'BNB', name: 'BNB', color: '#F3BA2F' },
+  { symbol: 'TRX', name: 'TRON', color: '#EF0027' },
+  { symbol: 'DOGE', name: 'Dogecoin', color: '#C2A633' },
+  { symbol: 'WLD', name: 'Worldcoin', color: '#111111' },
+  { symbol: 'PENDLE', name: 'Pendle', color: '#1E3A8A' },
 ];
 
 export const ReceiveScreen: React.FC = () => {
-  const navigation = useNavigation();
-  const { currentAccount, triggerHaptic, executeDeposit } = useAppState();
-  const [mode, setMode] = useState<'On-chain' | 'Cwallet ID'>('On-chain');
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Receive'>>();
+  const { currentAccount, triggerHaptic, showToast } = useAppState();
+
+  const [mode, setMode] = useState<'On-chain' | 'Cwallet ID'>(
+    route.params?.initialMode ?? 'On-chain'
+  );
   const [selectedCoin, setSelectedCoin] = useState('USDT');
   const [search, setSearch] = useState('');
+  const [allCoinsSheet, setAllCoinsSheet] = useState(false);
+  const [sharePosterOpen, setSharePosterOpen] = useState(false);
 
-  const handleSimulateDeposit = async () => {
-    try {
-      await executeDeposit(selectedCoin, 10);
-      Alert.alert('Deposit Received', `+10 ${selectedCoin} credited to your account.`);
-    } catch (e: unknown) {
-      Alert.alert('Deposit Failed', e instanceof Error ? e.message : 'Error crediting deposit');
-    }
+  const [segWidth, setSegWidth] = useState(0);
+  const segAnim = useRef(new Animated.Value(mode === 'On-chain' ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(segAnim, {
+      toValue: mode === 'On-chain' ? 0 : 1,
+      damping: 20,
+      stiffness: 240,
+      useNativeDriver: true,
+    }).start();
+  }, [mode, segAnim]);
+
+  const onSegLayout = (e: LayoutChangeEvent) => {
+    setSegWidth(e.nativeEvent.layout.width);
   };
 
-  const filteredNetworks = RECEIVE_NETWORKS.filter((n) =>
-    n.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const pillTranslateX = segAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, segWidth > 6 ? (segWidth - 6) / 2 : 0],
+  });
+
+  const networks = useMemo(() => {
+    const base = COIN_RECEIVE_NETWORKS[selectedCoin] ?? COIN_RECEIVE_NETWORKS.USDT;
+    if (!search.trim()) return base;
+    const q = search.trim().toLowerCase();
+    return base.filter(
+      (n) =>
+        n.name.toLowerCase().includes(q) ||
+        n.short.toLowerCase().includes(q) ||
+        selectedCoin.toLowerCase().includes(q)
+    );
+  }, [search, selectedCoin]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
           <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
@@ -46,14 +94,25 @@ export const ReceiveScreen: React.FC = () => {
         <View style={{ width: 22 }} />
       </View>
 
-      {/* Segmented Toggle */}
-      <View style={styles.segmentedTrack}>
+      {/* Animated Segmented Toggle: On-chain | Cwallet ID */}
+      <View style={styles.segmentedTrack} onLayout={onSegLayout}>
+        {segWidth > 0 && (
+          <Animated.View
+            style={[
+              styles.slidingDarkPill,
+              {
+                width: (segWidth - 6) / 2,
+                transform: [{ translateX: pillTranslateX }],
+              },
+            ]}
+          />
+        )}
         {(['On-chain', 'Cwallet ID'] as const).map((item) => {
           const active = mode === item;
           return (
             <TouchableOpacity
               key={item}
-              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+              style={styles.segmentBtn}
               onPress={() => {
                 triggerHaptic();
                 setMode(item);
@@ -66,21 +125,53 @@ export const ReceiveScreen: React.FC = () => {
       </View>
 
       {mode === 'Cwallet ID' ? (
-        <View style={styles.uidCard}>
-          <Text style={styles.uidTitle}>Your Cwallet ID</Text>
-          <Text style={styles.uidValue}>{currentAccount.uid}</Text>
-          <Text style={styles.uidSub}>Zero-fee instant transfers from any Cwallet user</Text>
+        /* Cwallet ID QR Card + Sticky Share QR Code CTA (01:10.0–01:14.0) */
+        <View style={styles.cwalletIdBody}>
+          <View style={styles.cwalletQrCard}>
+            <View style={styles.cardUserRow}>
+              <View style={styles.cardAvatar}>
+                <Text style={{ fontSize: 18 }}>🦆</Text>
+              </View>
+              <Text style={styles.cardNickname}>{currentAccount.nickname}</Text>
+            </View>
+
+            <View style={{ marginVertical: 18 }}>
+              <QrCodeMatrix
+                value={`cwallet://pay?uid=${currentAccount.uid}`}
+                size={204}
+                centerOverlay={<CwalletRoundedBadge size={42} />}
+              />
+            </View>
+
+            <Text style={styles.scanHintText}>Scan with Cwallet to pay me</Text>
+
+            <TouchableOpacity
+              style={styles.idCopyBox}
+              activeOpacity={0.75}
+              onPress={() => {
+                triggerHaptic();
+                showToast(`Copied Cwallet ID: ${currentAccount.uid}`);
+              }}
+            >
+              <Text style={styles.idBoxLabel}>Cwallet ID</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={styles.idBoxVal}>{currentAccount.uid}</Text>
+                <Ionicons name="copy-outline" size={15} color={COLORS.textSecondary} />
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ flex: 1 }} />
+
           <TouchableOpacity
-            style={styles.copyBtn}
-            onPress={() => Alert.alert('Copied', `UID ${currentAccount.uid} copied`)}
+            style={styles.shareQrCta}
+            activeOpacity={0.85}
+            onPress={() => {
+              triggerHaptic();
+              setSharePosterOpen(true);
+            }}
           >
-            <Text style={styles.copyBtnText}>Copy Cwallet ID</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.copyBtn, { backgroundColor: COLORS.accentLimeBrand, marginTop: 10 }]}
-            onPress={handleSimulateDeposit}
-          >
-            <Text style={[styles.copyBtnText, { color: COLORS.textPrimary }]}>+10 {selectedCoin} Test Deposit</Text>
+            <Text style={styles.shareQrCtaText}>Share QR code</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -98,7 +189,14 @@ export const ReceiveScreen: React.FC = () => {
 
           <View style={styles.quickHeader}>
             <Text style={styles.quickTitle}>Quick access</Text>
-            <Text style={styles.allCoinsLink}>All coins</Text>
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic();
+                setAllCoinsSheet(true);
+              }}
+            >
+              <Text style={styles.allCoinsLink}>All coins ›</Text>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.quickRow}>
@@ -116,7 +214,12 @@ export const ReceiveScreen: React.FC = () => {
                   <View style={[styles.coinRing, active && styles.coinRingActive]}>
                     <TokenBadge symbol={coin.symbol} color={coin.color} size={34} />
                   </View>
-                  <Text style={[styles.coinLabel, active && { fontWeight: '700', color: COLORS.textPrimary }]}>
+                  <Text
+                    style={[
+                      styles.coinLabel,
+                      active && { fontWeight: '700', color: COLORS.textPrimary },
+                    ]}
+                  >
                     {coin.symbol}
                   </Text>
                 </TouchableOpacity>
@@ -127,14 +230,21 @@ export const ReceiveScreen: React.FC = () => {
           <Text style={styles.networkHeading}>Choose a network for {selectedCoin}</Text>
           <Text style={styles.networkSub}>Tap a network to see your address.</Text>
 
-          {filteredNetworks.map((net) => (
+          {networks.map((net) => (
             <TouchableOpacity
               key={net.id}
               style={styles.networkRow}
-              onPress={() => Alert.alert(`${selectedCoin} · ${net.name}`, `Deposit Address:\n${net.address}`)}
+              activeOpacity={0.75}
+              onPress={() => {
+                triggerHaptic();
+                navigation.navigate('ReceiveQr', {
+                  symbol: selectedCoin,
+                  networkId: net.id,
+                });
+              }}
             >
-              <View style={[styles.netIcon, { backgroundColor: net.color }]}>
-                <Text style={styles.netIconText}>{net.short.slice(0, 2)}</Text>
+              <View style={{ marginRight: 12 }}>
+                <TokenBadge symbol={net.short} color={net.color} size={30} />
               </View>
               <Text style={styles.netName}>{net.name}</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
@@ -142,6 +252,49 @@ export const ReceiveScreen: React.FC = () => {
           ))}
         </ScrollView>
       )}
+
+      {/* All Coins Bottom Sheet */}
+      <AnimatedBottomSheet visible={allCoinsSheet} onClose={() => setAllCoinsSheet(false)}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>All coins</Text>
+          <TouchableOpacity onPress={() => setAllCoinsSheet(false)}>
+            <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+          {ALL_COINS.map((c) => (
+            <TouchableOpacity
+              key={c.symbol}
+              style={styles.sheetCoinRow}
+              onPress={() => {
+                triggerHaptic();
+                setSelectedCoin(c.symbol);
+                setAllCoinsSheet(false);
+              }}
+            >
+              <TokenBadge symbol={c.symbol} color={c.color} size={32} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.sheetCoinSym}>{c.symbol}</Text>
+                <Text style={styles.sheetCoinName}>{c.name}</Text>
+              </View>
+              {selectedCoin === c.symbol && (
+                <Ionicons name="checkmark-circle" size={20} color="#65A30D" />
+              )}
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </AnimatedBottomSheet>
+
+      {/* Share Poster & Share Via Modal (01:12.0–01:13.5) */}
+      <SharePosterModal
+        visible={sharePosterOpen}
+        onClose={() => setSharePosterOpen(false)}
+        mode="cwalletId"
+        qrValue={`cwallet://pay?uid=${currentAccount.uid}`}
+        nickname={currentAccount.nickname}
+        uid={currentAccount.uid}
+        onToast={showToast}
+      />
     </SafeAreaView>
   );
 };
@@ -161,9 +314,17 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     padding: 3,
     marginTop: 4,
+    position: 'relative',
   },
-  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: RADII.pill, alignItems: 'center' },
-  segmentBtnActive: { backgroundColor: COLORS.bgDarkCard },
+  slidingDarkPill: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 3,
+    backgroundColor: COLORS.bgDarkCard,
+    borderRadius: RADII.pill,
+  },
+  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: RADII.pill, alignItems: 'center', zIndex: 2 },
   segmentText: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
   segmentTextActive: { color: COLORS.textWhite },
   searchBar: {
@@ -184,11 +345,11 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   quickTitle: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
-  allCoinsLink: { fontSize: 12, color: COLORS.textSecondary },
+  allCoinsLink: { fontSize: 12, color: COLORS.textSecondary, fontWeight: '500' },
   quickRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   coinChip: { alignItems: 'center', width: 58 },
   coinRing: { padding: 3, borderRadius: 24, borderWidth: 2, borderColor: 'transparent' },
-  coinRingActive: { borderColor: COLORS.accentLimeBrand, backgroundColor: '#F7FEE7' },
+  coinRingActive: { borderColor: '#111111', backgroundColor: '#F3F4F6' },
   coinLabel: { fontSize: 11, color: COLORS.textSecondary, marginTop: 4 },
   networkHeading: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary, marginTop: 22 },
   networkSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2, marginBottom: 10 },
@@ -200,25 +361,92 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 8,
   },
-  netIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  netIconText: { color: '#FFF', fontSize: 11, fontWeight: '700' },
   netName: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
-  uidCard: {
-    marginTop: 28,
-    backgroundColor: COLORS.bgSecondary,
-    borderRadius: RADII.lg,
-    padding: 24,
+  cwalletIdBody: {
+    flex: 1,
+    paddingTop: 24,
+    paddingBottom: 12,
+  },
+  cwalletQrCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#ECEEF1',
+    padding: 20,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
-  uidTitle: { fontSize: 14, color: COLORS.textSecondary },
-  uidValue: { fontSize: 30, fontWeight: '800', color: COLORS.textPrimary, marginTop: 8 },
-  uidSub: { fontSize: 12, color: COLORS.textMuted, textAlign: 'center', marginTop: 8 },
-  copyBtn: {
-    marginTop: 18,
-    backgroundColor: COLORS.bgDarkCard,
-    paddingHorizontal: 24,
+  cardUserRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  cardAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardNickname: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  scanHintText: {
+    fontSize: 12.5,
+    color: COLORS.textSecondary,
+    marginBottom: 16,
+  },
+  idCopyBox: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F7F8F9',
+    borderRadius: 12,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: RADII.pill,
   },
-  copyBtnText: { color: COLORS.textWhite, fontWeight: '600', fontSize: 14 },
+  idBoxLabel: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  idBoxVal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  shareQrCta: {
+    height: 50,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.bgDarkCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareQrCtaText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  sheetTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textPrimary },
+  sheetCoinRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+  },
+  sheetCoinSym: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
+  sheetCoinName: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
 });

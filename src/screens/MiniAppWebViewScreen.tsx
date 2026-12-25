@@ -4,23 +4,35 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { COLORS, RADII } from '../theme/tokens';
-import { SegmentedSpinner } from '../components/Animations';
+import { BonusGiftBadge } from '../components/BrandIcons';
+import { SweepingArcSpinner } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
 
 export const MiniAppWebViewScreen: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'MiniAppWebView'>>();
-  const { appName, iconBg, iconLabel } = route.params;
+  const { appId, appName, iconBg, iconLabel } = route.params;
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 1100);
+    const t = setTimeout(() => setLoading(false), 950);
     return () => clearTimeout(t);
   }, []);
 
+  const renderBadge = () => {
+    if (appId === 'bonus') {
+      return <BonusGiftBadge size={58} />;
+    }
+    return (
+      <View style={[styles.appBadge, { backgroundColor: iconBg }]}>
+        <Text style={styles.appBadgeLabel}>{iconLabel}</Text>
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* Top Bar with Floating Capsule */}
+      {/* Top Bar with Floating Capsule (02:33.8) */}
       <View style={styles.header}>
         <Text style={styles.title}>{appName}</Text>
         <View style={styles.capsule}>
@@ -35,21 +47,21 @@ export const MiniAppWebViewScreen: React.FC = () => {
       <View style={styles.body}>
         {loading ? (
           <View style={styles.centerBox}>
-            <View style={[styles.appBadge, { backgroundColor: iconBg }]}>
-              <Text style={styles.appBadgeLabel}>{iconLabel}</Text>
-            </View>
+            {renderBadge()}
             <Text style={styles.loadingTitle}>{appName}</Text>
-            <View style={{ marginTop: 14 }}>
-              <SegmentedSpinner size={26} />
+            <View style={{ marginTop: 18 }}>
+              <SweepingArcSpinner size={28} color="#7ED321" strokeWidth={2.8} />
             </View>
           </View>
         ) : (
           <View style={styles.centerBox}>
-            <View style={[styles.appBadge, { backgroundColor: iconBg }]}>
-              <Text style={styles.appBadgeLabel}>{iconLabel}</Text>
-            </View>
-            <Text style={styles.readyTitle}>{appName} Connected</Text>
-            <Text style={styles.readySub}>Authorized via Cwallet OAuth · Instant balance settlement</Text>
+            {renderBadge()}
+            <Text style={styles.readyTitle}>{appName}</Text>
+            <Text style={styles.readySub}>
+              {appId === 'bonus'
+                ? '0.00 USDT Active Bonus · Complete missions in Rewards Mall to claim vouchers'
+                : 'Authorized via Cwallet OAuth · Instant balance settlement'}
+            </Text>
             <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
               <Text style={styles.backBtnText}>Close Mini-App</Text>
             </TouchableOpacity>
@@ -84,13 +96,13 @@ const styles = StyleSheet.create({
   capsuleDivider: { width: 1, height: 14, backgroundColor: COLORS.borderMedium },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   centerBox: { alignItems: 'center' },
-  appBadge: { width: 58, height: 58, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  appBadgeLabel: { fontSize: 24, color: '#FFF', fontWeight: '800' },
-  loadingTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary, marginTop: 14 },
+  appBadge: { width: 58, height: 58, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  appBadgeLabel: { fontSize: 22, color: '#FFF', fontWeight: '800' },
+  loadingTitle: { fontSize: 15.5, fontWeight: '700', color: COLORS.textPrimary, marginTop: 14 },
   readyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary, marginTop: 14 },
-  readySub: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center', marginTop: 6 },
+  readySub: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 },
   backBtn: {
-    marginTop: 20,
+    marginTop: 22,
     backgroundColor: COLORS.bgDarkCard,
     paddingHorizontal: 24,
     paddingVertical: 12,

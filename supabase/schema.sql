@@ -120,6 +120,19 @@ CREATE TABLE IF NOT EXISTS fiat_receiving_accounts (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 8. Support Chat Messages (with image attachments in Storage)
+CREATE TABLE IF NOT EXISTS support_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    sender_role VARCHAR(12) NOT NULL DEFAULT 'user' CHECK (sender_role IN ('user', 'agent')),
+    body TEXT NOT NULL DEFAULT '',
+    attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_messages_user_created
+    ON support_messages (user_id, created_at ASC);
+
 -- ============================================================
 -- ATOMIC RPC FUNCTIONS
 -- ============================================================
@@ -445,6 +458,40 @@ BEGIN
 END;
 $$;
 
+-- H. Support Chat Message Create (supports up to 5 image attachments)
+CREATE OR REPLACE FUNCTION rpc_create_support_message(
+    p_uid BIGINT,
+    p_body TEXT DEFAULT '',
+    p_attachments JSONB DEFAULT '[]'::jsonb
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_body TEXT := btrim(COALESCE(p_body, ''));
+    v_att JSONB := COALESCE(p_attachments, '[]'::jsonb);
+    v_msg support_messages%ROWTYPE;
+BEGIN
+    IF jsonb_typeof(v_att) <> 'array' THEN
+        RAISE EXCEPTION 'Attachments must be a JSON array';
+    END IF;
+
+    IF jsonb_array_length(v_att) > 5 THEN
+        RAISE EXCEPTION 'Maximum 5 images allowed per message';
+    END IF;
+
+    IF v_body = '' AND jsonb_array_length(v_att) = 0 THEN
+        RAISE EXCEPTION 'Message text or at least one image is required';
+    END IF;
+
+    INSERT INTO support_messages (user_id, sender_role, body, attachments)
+    VALUES (p_uid, 'user', v_body, v_att)
+    RETURNING * INTO v_msg;
+
+    RETURN to_jsonb(v_msg);
+END;
+$$;
+
 -- Enable RLS on all exposed public tables
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wallet_balances ENABLE ROW LEVEL SECURITY;
@@ -455,6 +502,7 @@ ALTER TABLE luckyboxes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE address_book ENABLE ROW LEVEL SECURITY;
 ALTER TABLE miniapp_oauth_grants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fiat_receiving_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE support_messages ENABLE ROW LEVEL SECURITY;
 
 -- Allow anon read access for client queries & Realtime subscriptions
 DROP POLICY IF EXISTS "Allow anon read users" ON users;
@@ -480,6 +528,30 @@ CREATE POLICY "Allow anon read address_book" ON address_book FOR SELECT TO anon 
 
 DROP POLICY IF EXISTS "Allow anon read miniapp_oauth_grants" ON miniapp_oauth_grants;
 CREATE POLICY "Allow anon read miniapp_oauth_grants" ON miniapp_oauth_grants FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read support_messages" ON support_messages;
+CREATE POLICY "Allow anon read support_messages" ON support_messages FOR SELECT TO anon USING (true);
+
+-- Storage bucket & policies for support chat image attachments
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'support-attachments',
+    'support-attachments',
+    true,
+    5242880,
+    ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/heic']
+)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Allow public read support attachments" ON storage.objects;
+CREATE POLICY "Allow public read support attachments"
+ON storage.objects FOR SELECT TO anon, authenticated
+USING (bucket_id = 'support-attachments');
+
+DROP POLICY IF EXISTS "Allow upload support attachments" ON storage.objects;
+CREATE POLICY "Allow upload support attachments"
+ON storage.objects FOR INSERT TO anon, authenticated
+WITH CHECK (bucket_id = 'support-attachments');
 
 -- Allow anon & authenticated to execute atomic SECURITY DEFINER RPCs (direct table writes remain blocked by RLS)
 REVOKE ALL ON FUNCTION rpc_execute_transfer(BIGINT, TEXT, VARCHAR, NUMERIC, VARCHAR) FROM PUBLIC;
@@ -510,6 +582,10 @@ REVOKE ALL ON FUNCTION rpc_update_profile(BIGINT, VARCHAR, VARCHAR, VARCHAR, BOO
 GRANT EXECUTE ON FUNCTION rpc_update_profile(BIGINT, VARCHAR, VARCHAR, VARCHAR, BOOLEAN, VARCHAR, VARCHAR) TO anon, authenticated, service_role;
 ALTER FUNCTION rpc_update_profile(BIGINT, VARCHAR, VARCHAR, VARCHAR, BOOLEAN, VARCHAR, VARCHAR) SET search_path = public;
 
+REVOKE ALL ON FUNCTION rpc_create_support_message(BIGINT, TEXT, JSONB) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION rpc_create_support_message(BIGINT, TEXT, JSONB) TO anon, authenticated, service_role;
+ALTER FUNCTION rpc_create_support_message(BIGINT, TEXT, JSONB) SET search_path = public;
+
 -- Enable Supabase Realtime on live tables
 DO $$
 BEGIN
@@ -526,5 +602,11 @@ END $$;
 DO $$
 BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE perps_positions;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE support_messages;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;

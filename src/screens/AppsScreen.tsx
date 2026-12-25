@@ -5,7 +5,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
-import { EXPLORE_APPS, POPULAR_APPS } from '../data/mockData';
+import {
+  EXPLORE_APPS,
+  MARKET_INSIGHTS_APPS,
+  MiniAppCatalogItem,
+  PAY_WORLD_APPS,
+  POPULAR_APPS,
+} from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
 import { RootStackParamList } from '../navigation/types';
 
@@ -34,6 +40,35 @@ export const AppsScreen: React.FC = () => {
     }
   };
 
+  const renderSection = (title: string, items: MiniAppCatalogItem[], topMargin = 22) => (
+    <View key={title}>
+      <Text style={[styles.sectionTitle, { marginTop: topMargin }]}>{title}</Text>
+      <View style={styles.listGroup}>
+        {items.map((app) => (
+          <TouchableOpacity
+            key={app.id}
+            style={styles.appRow}
+            activeOpacity={0.75}
+            onPress={() => handleOpenApp(app)}
+          >
+            <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
+              <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
+            </View>
+            <View style={styles.appInfo}>
+              <Text style={styles.appName}>{app.name}</Text>
+              <Text style={styles.appDesc} numberOfLines={2}>
+                {app.desc}
+              </Text>
+            </View>
+            <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
+              <Text style={styles.openPillText}>Open</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
@@ -57,8 +92,12 @@ export const AppsScreen: React.FC = () => {
           </View>
           <View style={styles.heroBottomRow}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={styles.heroTitle} numberOfLines={1}>Predict Avengers vs Spider-Man</Text>
-              <Text style={styles.heroSub} numberOfLines={1}>Who's taking the 2026 box office crown?</Text>
+              <Text style={styles.heroTitle} numberOfLines={1}>
+                Predict Avengers vs Spider-Man
+              </Text>
+              <Text style={styles.heroSub} numberOfLines={1}>
+                Who's taking the 2026 box office crown?
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.heroOpenBtn}
@@ -71,51 +110,10 @@ export const AppsScreen: React.FC = () => {
           </View>
         </LinearGradient>
 
-        <Text style={styles.sectionTitle}>Popular and notable</Text>
-        <View style={styles.listGroup}>
-          {POPULAR_APPS.map((app) => (
-            <TouchableOpacity
-              key={app.id}
-              style={styles.appRow}
-              activeOpacity={0.75}
-              onPress={() => handleOpenApp(app)}
-            >
-              <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
-                <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
-              </View>
-              <View style={styles.appInfo}>
-                <Text style={styles.appName}>{app.name}</Text>
-                <Text style={styles.appDesc} numberOfLines={2}>{app.desc}</Text>
-              </View>
-              <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
-                <Text style={styles.openPillText}>Open</Text>
-              </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Explore and earn</Text>
-        <View style={styles.listGroup}>
-          {EXPLORE_APPS.map((app) => (
-            <TouchableOpacity
-              key={app.id}
-              style={styles.appRow}
-              activeOpacity={0.75}
-              onPress={() => handleOpenApp(app)}
-            >
-              <View style={[styles.appIcon, { backgroundColor: app.bg }]}>
-                <Text style={[styles.appIconText, { color: app.fg }]}>{app.label}</Text>
-              </View>
-              <View style={styles.appInfo}>
-                <Text style={styles.appName}>{app.name}</Text>
-                <Text style={styles.appDesc} numberOfLines={2}>{app.desc}</Text>
-              </View>
-              <TouchableOpacity style={styles.openPill} onPress={() => handleOpenApp(app)}>
-                <Text style={styles.openPillText}>Open</Text>
-              </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {renderSection('Popular and notable', POPULAR_APPS, 22)}
+        {renderSection('Explore and earn', EXPLORE_APPS, 24)}
+        {renderSection('Market and insights', MARKET_INSIGHTS_APPS, 24)}
+        {renderSection('Pay with world', PAY_WORLD_APPS, 24)}
       </ScrollView>
     </SafeAreaView>
   );
@@ -180,7 +178,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     color: COLORS.textPrimary,
-    marginTop: 22,
     marginBottom: 8,
     letterSpacing: -0.3,
   },

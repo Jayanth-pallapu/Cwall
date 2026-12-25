@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  LayoutChangeEvent,
   ScrollView,
   StyleSheet,
   Text,
@@ -47,7 +49,29 @@ export const AssetsScreen: React.FC = () => {
   const [tokenFilter, setTokenFilter] = useState<TokenFilter>('All');
   const [accountTab, setAccountTab] = useState<AccountTab>(route.params?.initialAccount ?? 'Spot');
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('valueDesc');
+
+  const [segWidth, setSegWidth] = useState(0);
+  const pillAnim = useRef(new Animated.Value(mode === 'token' ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(pillAnim, {
+      toValue: mode === 'token' ? 0 : 1,
+      damping: 20,
+      stiffness: 240,
+      useNativeDriver: true,
+    }).start();
+  }, [mode, pillAnim]);
+
+  const onSegLayout = (e: LayoutChangeEvent) => {
+    setSegWidth(e.nativeEvent.layout.width);
+  };
+
+  const pillTranslateX = pillAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, segWidth > 8 ? (segWidth - 8) / 2 : 0],
+  });
 
   const { deltaUsd, deltaPct } = useMemo(() => {
     let d = 0;
@@ -58,6 +82,22 @@ export const AssetsScreen: React.FC = () => {
     }
     return { deltaUsd: d, deltaPct: totalBalanceUsd > 0 ? (d / totalBalanceUsd) * 100 : 0 };
   }, [portfolioAssets, totalBalanceUsd]);
+
+  const allocations = useMemo(() => {
+    const items = portfolioAssets
+      .map((a) => ({
+        symbol: a.symbol,
+        color: a.color || '#26A17B',
+        usd: parseUsd(a.usdValue),
+        usdLabel: a.usdValue,
+      }))
+      .filter((a) => a.usd > 0);
+    const sum = items.reduce((acc, i) => acc + i.usd, 0);
+    if (sum <= 0) {
+      return [{ symbol: 'USDT', color: '#26A17B', usd: 0, pct: 100, usdLabel: '$0' }];
+    }
+    return items.map((i) => ({ ...i, pct: (i.usd / sum) * 100 }));
+  }, [portfolioAssets]);
 
   const displayedAssets = useMemo(() => {
     let list = mode === 'account' && accountTab !== 'Spot' ? [] : [...portfolioAssets];
@@ -101,7 +141,7 @@ export const AssetsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Same Exact Green 3D Perspective Grid Hero */}
+      {/* Green 3D Perspective Grid Hero */}
       <View style={styles.heroWrapper}>
         <GreenPerspectiveGrid />
         <SafeAreaView edges={['top']} style={styles.headerSafe}>
@@ -149,19 +189,36 @@ export const AssetsScreen: React.FC = () => {
       {/* Light-Mode Sheet */}
       <View style={styles.sheet}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
-          {/* Segmented Pill Toggle: By token / By account */}
-          <View style={styles.segmentWrap}>
+          {/* Animated Segmented Pill Toggle: By token / By account */}
+          <View style={styles.segmentWrap} onLayout={onSegLayout}>
+            {segWidth > 0 && (
+              <Animated.View
+                style={[
+                  styles.segmentSlidingPill,
+                  {
+                    width: (segWidth - 8) / 2,
+                    transform: [{ translateX: pillTranslateX }],
+                  },
+                ]}
+              />
+            )}
             <TouchableOpacity
-              style={[styles.segmentBtn, mode === 'token' && styles.segmentBtnActive]}
-              onPress={() => { triggerHaptic(); setMode('token'); }}
+              style={styles.segmentBtn}
+              onPress={() => {
+                triggerHaptic();
+                setMode('token');
+              }}
             >
               <Text style={[styles.segmentText, mode === 'token' && styles.segmentTextActive]}>
                 By token
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.segmentBtn, mode === 'account' && styles.segmentBtnActive]}
-              onPress={() => { triggerHaptic(); setMode('account'); }}
+              style={styles.segmentBtn}
+              onPress={() => {
+                triggerHaptic();
+                setMode('account');
+              }}
             >
               <Text style={[styles.segmentText, mode === 'account' && styles.segmentTextActive]}>
                 By account
@@ -178,7 +235,10 @@ export const AssetsScreen: React.FC = () => {
                   <TouchableOpacity
                     key={tab}
                     style={styles.subTabBtn}
-                    onPress={() => { triggerHaptic(); setTokenFilter(tab); }}
+                    onPress={() => {
+                      triggerHaptic();
+                      setTokenFilter(tab);
+                    }}
                   >
                     <Text style={[styles.subTabText, active && styles.subTabTextActive]}>{tab}</Text>
                     {active && <View style={styles.subTabUnderline} />}
@@ -198,7 +258,10 @@ export const AssetsScreen: React.FC = () => {
                   <TouchableOpacity
                     key={tab}
                     style={styles.subTabBtn}
-                    onPress={() => { triggerHaptic(); setAccountTab(tab); }}
+                    onPress={() => {
+                      triggerHaptic();
+                      setAccountTab(tab);
+                    }}
                   >
                     <Text style={[styles.subTabText, active && styles.subTabTextActive]}>{tab}</Text>
                     {active && <View style={styles.subTabUnderline} />}
@@ -269,35 +332,54 @@ export const AssetsScreen: React.FC = () => {
             </Text>
           </View>
 
-          {/* Search tokens (By token mode) */}
+          {/* Search tokens (By token mode, centered placeholder matching 00:23.0) */}
           {mode === 'token' && (
             <View style={styles.searchPill}>
               <Ionicons name="search" size={18} color={COLORS.textSecondary} />
               <TextInput
-                style={styles.searchInput}
+                style={[
+                  styles.searchInput,
+                  !searchFocused && !query && { flex: 0, minWidth: 112 },
+                ]}
                 placeholder="Search tokens"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={COLORS.textPrimary}
                 value={query}
                 onChangeText={setQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
               />
             </View>
           )}
 
-          {/* Asset allocation card */}
+          {/* Dynamic Asset allocation card */}
           {mode === 'token' && (
             <View style={styles.card}>
               <Text style={styles.allocTitle}>Asset allocation</Text>
               <View style={styles.allocTrack}>
-                <View style={[styles.allocFill, { backgroundColor: '#26A17B' }]} />
+                {allocations.map((seg) => (
+                  <View
+                    key={seg.symbol}
+                    style={[
+                      styles.allocSegment,
+                      { flex: Math.max(seg.pct, 2), backgroundColor: seg.color },
+                    ]}
+                  />
+                ))}
               </View>
-              <View style={styles.legendRow}>
-                <View style={styles.legendLeft}>
-                  <View style={[styles.legendDot, { backgroundColor: '#26A17B' }]} />
-                  <Text style={styles.legendLabel}>USDT · 100%</Text>
-                </View>
-                <Text style={styles.legendVal}>
-                  {balanceHidden ? '****' : formatUsd(totalBalanceUsd)}
-                </Text>
+              <View style={{ marginTop: 14, gap: 8 }}>
+                {allocations.map((seg) => (
+                  <View key={seg.symbol} style={styles.legendRow}>
+                    <View style={styles.legendLeft}>
+                      <View style={[styles.legendDot, { backgroundColor: seg.color }]} />
+                      <Text style={styles.legendLabel}>
+                        {seg.symbol} · {Math.round(seg.pct)}%
+                      </Text>
+                    </View>
+                    <Text style={styles.legendVal}>
+                      {balanceHidden ? '****' : seg.usdLabel}
+                    </Text>
+                  </View>
+                ))}
               </View>
             </View>
           )}
@@ -349,6 +431,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#E8EAEB',
     borderRadius: RADII.pill,
     padding: 4,
+    position: 'relative',
+  },
+  segmentSlidingPill: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.pill,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
   segmentBtn: {
     flex: 1,
@@ -356,14 +452,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: RADII.pill,
-  },
-  segmentBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    zIndex: 2,
   },
   segmentText: { fontSize: 14, fontWeight: '600', color: COLORS.textSecondary },
   segmentTextActive: { color: COLORS.textPrimary, fontWeight: '700' },
@@ -449,17 +538,23 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '500',
+    fontWeight: '600',
     color: COLORS.textPrimary,
   },
   allocTitle: { fontSize: 16, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 14 },
-  allocTrack: { height: 10, borderRadius: 5, backgroundColor: '#E5E7EB', overflow: 'hidden' },
-  allocFill: { width: '100%', height: '100%', borderRadius: 5 },
+  allocTrack: {
+    flexDirection: 'row',
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#E5E7EB',
+    overflow: 'hidden',
+    gap: 2,
+  },
+  allocSegment: { height: '100%', borderRadius: 5 },
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
   },
   legendLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },

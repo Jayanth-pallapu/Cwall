@@ -12,7 +12,7 @@
     "android": {
       "package": "com.cwallet.app",
       "adaptiveIcon": {
-        "backgroundColor": "#111111",
+        "backgroundColor": "#1C1F24",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -21,6 +21,16 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Cwallet to access your photos so you can share screenshots with support.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
   }
 }

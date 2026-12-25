@@ -7,7 +7,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +15,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
 import { LANGUAGES, LOCAL_CURRENCIES } from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
-import { AnimatedBottomSheet } from '../components/Animations';
+import { AnimatedBottomSheet, FloatingLoadingHud } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
 
 export const MeScreen: React.FC = () => {
@@ -28,42 +27,93 @@ export const MeScreen: React.FC = () => {
     language,
     setLanguage,
     appearance,
+    setAppearance,
     hapticEnabled,
     setHapticEnabled,
     triggerHaptic,
+    showToast,
   } = useAppState();
 
+  const [supportHud, setSupportHud] = useState(false);
   const [currencySheet, setCurrencySheet] = useState(false);
   const [currencyQuery, setCurrencyQuery] = useState('');
   const [languageSheet, setLanguageSheet] = useState(false);
+  const [appearanceSheet, setAppearanceSheet] = useState(false);
+  const [emailSheet, setEmailSheet] = useState(false);
+  const [emailUpdates, setEmailUpdates] = useState(true);
+  const [emailCampaigns, setEmailCampaigns] = useState(true);
+  const [aboutSheet, setAboutSheet] = useState(false);
+  const [vipSheet, setVipSheet] = useState(false);
 
   const currentLangLabel = LANGUAGES.find((l) => l.code === language)?.nativeName ?? 'English';
 
+  const handleOpenSupport = () => {
+    triggerHaptic();
+    setSupportHud(true);
+    setTimeout(() => {
+      setSupportHud(false);
+      navigation.navigate('SupportHelp');
+    }, 440);
+  };
+
   const quickItems = [
-    { id: 'security', label: 'Security\ncenter', icon: 'shield-checkmark-outline' as const, onPress: () => navigation.navigate('SecurityCenter') },
-    { id: 'appaccess', label: 'App\naccess', icon: 'cash-outline' as const, onPress: () => navigation.navigate('AppAccess') },
-    { id: 'addressbook', label: 'Address\nbook', icon: 'book-outline' as const, onPress: () => navigation.navigate('AddressBook') },
-    { id: 'statement', label: 'Account\nstatement', icon: 'document-text-outline' as const, onPress: () => navigation.navigate('Transactions') },
-    { id: 'bonus', label: 'My\nbonus', icon: 'gift-outline' as const, onPress: () => navigation.navigate('MiniAppWebView', { appId: 'bonus', appName: 'Bonus Details', iconBg: '#EA580C', iconLabel: '🎁' }) },
+    {
+      id: 'security',
+      label: 'Security\ncenter',
+      icon: 'shield-checkmark-outline' as const,
+      onPress: () => navigation.navigate('SecurityCenter'),
+    },
+    {
+      id: 'appaccess',
+      label: 'App\naccess',
+      icon: 'cash-outline' as const,
+      onPress: () => navigation.navigate('AppAccess'),
+    },
+    {
+      id: 'addressbook',
+      label: 'Address\nbook',
+      icon: 'book-outline' as const,
+      onPress: () => navigation.navigate('AddressBook'),
+    },
+    {
+      id: 'statement',
+      label: 'Account\nstatement',
+      icon: 'document-text-outline' as const,
+      onPress: () => navigation.navigate('AccountStatements'),
+    },
+    {
+      id: 'bonus',
+      label: 'My\nbonus',
+      icon: 'gift-outline' as const,
+      onPress: () =>
+        navigation.navigate('MiniAppWebView', {
+          appId: 'bonus',
+          appName: 'Bonus Details',
+          iconBg: '#181A1F',
+          iconLabel: '🎁',
+        }),
+    },
   ];
 
   return (
     <View style={styles.root}>
+      <FloatingLoadingHud visible={supportHud} />
+
       {/* Sticky Dark Olive Header */}
       <SafeAreaView edges={['top']} style={styles.darkTopSafe}>
         <View style={styles.topBar}>
           <Text style={styles.meTitle}>Me</Text>
           <View style={{ flexDirection: 'row', gap: 16 }}>
+            <TouchableOpacity onPress={handleOpenSupport} hitSlop={8}>
+              <Ionicons name="headset-outline" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
                 triggerHaptic();
-                navigation.navigate('SupportHelp');
+                navigation.navigate('ProfileSettings');
               }}
               hitSlop={8}
             >
-              <Ionicons name="headset-outline" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => navigation.navigate('ProfileSettings')}>
               <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -73,28 +123,63 @@ export const MeScreen: React.FC = () => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ backgroundColor: COLORS.bgPrimary }}>
         {/* Dark Hero Profile Block */}
         <View style={styles.darkHero}>
-          <TouchableOpacity
-            style={styles.profileRow}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('ProfileSettings')}
-          >
-            <View style={styles.avatarCircle}>
+          <View style={styles.profileRow}>
+            <TouchableOpacity
+              style={styles.avatarCircle}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('ProfileSettings')}
+            >
               <Text style={{ fontSize: 28 }}>🦆</Text>
-            </View>
+            </TouchableOpacity>
+
             <View style={{ flex: 1, marginLeft: 14 }}>
-              <Text style={styles.uidText}>UID: {currentAccount.uid} ❐</Text>
-              <Text style={styles.nicknameText}>{currentAccount.nickname}</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  triggerHaptic();
+                  showToast(`Copied UID: ${currentAccount.uid}`);
+                }}
+                hitSlop={6}
+              >
+                <Text style={styles.uidText}>UID: {currentAccount.uid} ❐</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => navigation.navigate('ProfileSettings')}>
+                <Text style={styles.nicknameText}>{currentAccount.nickname}</Text>
+              </TouchableOpacity>
+
               <View style={styles.verifiedRow}>
-                <View style={styles.verifiedPill}>
+                <TouchableOpacity
+                  style={styles.verifiedPill}
+                  onPress={() => navigation.navigate('ProfileSettings')}
+                >
                   <Ionicons name="person-circle-outline" size={12} color="#D1D5DB" />
-                  <Text style={styles.verifiedText}>Verified</Text>
-                </View>
-                <Ionicons name="qr-code-outline" size={14} color="#D1D5DB" />
+                  <Text style={styles.verifiedText}>
+                    {currentAccount.verified ? 'Verified' : 'Unverified'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.qrMiniPill}
+                  onPress={() => {
+                    triggerHaptic();
+                    navigation.navigate('Receive', { initialMode: 'Cwallet ID' });
+                  }}
+                  hitSlop={8}
+                >
+                  <Ionicons name="qr-code-outline" size={13} color="#D1D5DB" />
+                </TouchableOpacity>
               </View>
             </View>
-          </TouchableOpacity>
+          </View>
 
-          <View style={styles.vipCard}>
+          <TouchableOpacity
+            style={styles.vipCard}
+            activeOpacity={0.8}
+            onPress={() => {
+              triggerHaptic();
+              setVipSheet(true);
+            }}
+          >
             <View style={styles.vipTop}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={styles.vipBrand}>Cwallet</Text>
@@ -105,11 +190,20 @@ export const MeScreen: React.FC = () => {
               <Ionicons name="chevron-forward" size={16} color="#9CA3AF" />
             </View>
             <View style={styles.vipPerksRow}>
-              <Text style={styles.vipPerk}>Fee discounts</Text>
-              <Text style={styles.vipPerk}>Rewards</Text>
-              <Text style={styles.vipPerk}>VIP support</Text>
+              <View style={styles.vipPerkItem}>
+                <Ionicons name="pricetag-outline" size={12} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.vipPerk}>Fee discounts</Text>
+              </View>
+              <View style={styles.vipPerkItem}>
+                <Ionicons name="gift-outline" size={12} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.vipPerk}>Rewards</Text>
+              </View>
+              <View style={styles.vipPerkItem}>
+                <Ionicons name="headset-outline" size={12} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.vipPerk}>VIP support</Text>
+              </View>
             </View>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* White Rounded Sheet */}
@@ -164,38 +258,64 @@ export const MeScreen: React.FC = () => {
           <View style={[styles.prefGroup, { marginTop: 12 }]}>
             <TouchableOpacity
               style={styles.prefRow}
-              onPress={() => Alert.alert('Appearance', `Current theme: ${appearance}`)}
+              onPress={() => {
+                triggerHaptic();
+                setAppearanceSheet(true);
+              }}
             >
               <Ionicons name="contrast-outline" size={19} color={COLORS.textPrimary} />
               <Text style={styles.prefLabel}>Appearance</Text>
               <Text style={styles.prefVal}>{appearance}</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.prefRow}>
+
+            <TouchableOpacity
+              style={styles.prefRow}
+              onPress={() => {
+                triggerHaptic();
+                navigation.navigate('PushNotifications');
+              }}
+            >
               <Ionicons name="notifications-outline" size={19} color={COLORS.textPrimary} />
               <Text style={styles.prefLabel}>Push notifications</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.prefRow}>
+
+            <TouchableOpacity
+              style={styles.prefRow}
+              onPress={() => {
+                triggerHaptic();
+                setEmailSheet(true);
+              }}
+            >
               <Ionicons name="mail-outline" size={19} color={COLORS.textPrimary} />
               <Text style={styles.prefLabel}>Email preferences</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
+
             <View style={styles.prefRow}>
               <Ionicons name="pulse-outline" size={19} color={COLORS.textPrimary} />
               <Text style={styles.prefLabel}>Haptic feedback</Text>
               <Switch
                 value={hapticEnabled}
                 onValueChange={setHapticEnabled}
-                trackColor={{ false: '#D1D5DB', true: COLORS.accentLimeBrand }}
+                trackColor={{ false: '#D1D5DB', true: '#111111' }}
+                thumbColor="#FFFFFF"
               />
             </View>
-            <View style={styles.prefRow}>
+
+            <TouchableOpacity
+              style={styles.prefRow}
+              onPress={() => {
+                triggerHaptic();
+                setAboutSheet(true);
+              }}
+            >
               <Ionicons name="information-circle-outline" size={19} color={COLORS.textPrimary} />
               <Text style={styles.prefLabel}>About Cwallet</Text>
               <Text style={styles.prefVal}>5.6.1</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -247,7 +367,9 @@ export const MeScreen: React.FC = () => {
                       </View>
                     )}
                   </View>
-                  <Text style={styles.sheetRowSub}>{curr.code} · {curr.symbol}</Text>
+                  <Text style={styles.sheetRowSub}>
+                    {curr.code} · {curr.symbol}
+                  </Text>
                 </View>
               </TouchableOpacity>
             );
@@ -294,6 +416,117 @@ export const MeScreen: React.FC = () => {
           })}
         </ScrollView>
       </AnimatedBottomSheet>
+
+      {/* Appearance Bottom Sheet */}
+      <AnimatedBottomSheet visible={appearanceSheet} onClose={() => setAppearanceSheet(false)} maxHeightPct={0.42}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Appearance</Text>
+          <TouchableOpacity onPress={() => setAppearanceSheet(false)}>
+            <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        {(['System', 'Light', 'Dark'] as const).map((mode) => {
+          const isCurrent = appearance === mode;
+          return (
+            <TouchableOpacity
+              key={mode}
+              style={styles.sheetRow}
+              onPress={() => {
+                triggerHaptic();
+                setAppearance(mode);
+                setAppearanceSheet(false);
+              }}
+            >
+              <Text style={[styles.sheetRowTitle, { flex: 1 }]}>{mode}</Text>
+              {isCurrent && (
+                <View style={styles.currentPill}>
+                  <Text style={styles.currentPillText}>Current</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+      </AnimatedBottomSheet>
+
+      {/* Email Preferences Sheet */}
+      <AnimatedBottomSheet visible={emailSheet} onClose={() => setEmailSheet(false)} maxHeightPct={0.42}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Email preferences</Text>
+          <TouchableOpacity onPress={() => setEmailSheet(false)}>
+            <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.sheetRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sheetRowTitle}>Product updates</Text>
+            <Text style={styles.sheetRowSub}>New features and listing announcements</Text>
+          </View>
+          <Switch
+            value={emailUpdates}
+            onValueChange={setEmailUpdates}
+            trackColor={{ false: '#D1D5DB', true: '#111111' }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+        <View style={styles.sheetRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sheetRowTitle}>Campaigns & rewards</Text>
+            <Text style={styles.sheetRowSub}>Launchpool and bonus promotions</Text>
+          </View>
+          <Switch
+            value={emailCampaigns}
+            onValueChange={setEmailCampaigns}
+            trackColor={{ false: '#D1D5DB', true: '#111111' }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </AnimatedBottomSheet>
+
+      {/* VIP Perks Sheet */}
+      <AnimatedBottomSheet visible={vipSheet} onClose={() => setVipSheet(false)} maxHeightPct={0.45}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>Cwallet VIP Program</Text>
+          <TouchableOpacity onPress={() => setVipSheet(false)}>
+            <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.sheetRowSub}>
+          Maintain assets or 30-day trading volume to unlock lower Perps fees, boosted Savings APR, and priority 1-on-1 VIP support.
+        </Text>
+        <TouchableOpacity
+          style={styles.vipActionBtn}
+          onPress={() => {
+            setVipSheet(false);
+            navigation.navigate('BalanceDetail');
+          }}
+        >
+          <Text style={styles.vipActionText}>View Asset Progress</Text>
+        </TouchableOpacity>
+      </AnimatedBottomSheet>
+
+      {/* About Cwallet Sheet */}
+      <AnimatedBottomSheet visible={aboutSheet} onClose={() => setAboutSheet(false)} maxHeightPct={0.42}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>About Cwallet</Text>
+          <TouchableOpacity onPress={() => setAboutSheet(false)}>
+            <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.sheetRow}>
+          <Text style={[styles.sheetRowTitle, { flex: 1 }]}>Current version</Text>
+          <Text style={styles.sheetRowSub}>5.6.1 (Up to date)</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setAboutSheet(false);
+            showToast('Cwallet 5.6.1 is already the latest version');
+          }}
+        >
+          <Text style={[styles.sheetRowTitle, { flex: 1 }]}>Check for updates</Text>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
+      </AnimatedBottomSheet>
     </View>
   );
 };
@@ -321,17 +554,25 @@ const styles = StyleSheet.create({
   },
   uidText: { color: 'rgba(255,255,255,0.65)', fontSize: 12 },
   nicknameText: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginTop: 2 },
-  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
   verifiedPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: RADII.pill,
   },
-  verifiedText: { color: '#D1D5DB', fontSize: 11 },
+  verifiedText: { color: '#D1D5DB', fontSize: 11, fontWeight: '500' },
+  qrMiniPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   vipCard: {
     marginTop: 18,
     backgroundColor: 'rgba(255,255,255,0.06)',
@@ -343,15 +584,16 @@ const styles = StyleSheet.create({
   vipTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   vipBrand: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   unlockVipPill: {
-    backgroundColor: 'rgba(163,247,70,0.16)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingHorizontal: 9,
+    paddingVertical: 2.5,
     borderRadius: RADII.pill,
     borderWidth: 1,
-    borderColor: 'rgba(163,247,70,0.4)',
+    borderColor: 'rgba(255,255,255,0.22)',
   },
-  unlockVipText: { color: COLORS.accentLimeBrand, fontSize: 11, fontWeight: '700' },
+  unlockVipText: { color: '#E5E7EB', fontSize: 11, fontWeight: '600' },
   vipPerksRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  vipPerkItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   vipPerk: { color: 'rgba(255,255,255,0.65)', fontSize: 11 },
   whiteSheet: {
     backgroundColor: COLORS.bgPrimary,
@@ -404,7 +646,7 @@ const styles = StyleSheet.create({
   currBadge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   currBadgeText: { color: '#FFF', fontSize: 11, fontWeight: '700' },
   sheetRowTitle: { fontSize: 15, fontWeight: '600', color: COLORS.textPrimary },
-  sheetRowSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  sheetRowSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2, lineHeight: 17 },
   currentPill: {
     borderWidth: 1,
     borderColor: COLORS.accentLimeBrand,
@@ -414,4 +656,13 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   currentPillText: { fontSize: 10, fontWeight: '700', color: COLORS.profitDark },
+  vipActionBtn: {
+    marginTop: 18,
+    height: 48,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.bgDarkCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vipActionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 });

@@ -1,8 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
+  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
@@ -19,12 +23,26 @@ import { useAppState } from '../context/AppStateContext';
 import { AnimatedBottomSheet } from '../components/Animations';
 import { SupportAgentStack } from './SupportHelpScreen';
 import { RootStackParamList } from '../navigation/types';
+import { api, SupportAttachment, SupportMessageRecord } from '../services/api';
+import { supabaseClient } from '../services/supabase';
 
 interface SupportMessage {
   id: string;
   text: string;
   fromUser: boolean;
+  attachments?: SupportAttachment[];
 }
+
+interface StagedImage {
+  id: string;
+  uri: string;
+  width?: number;
+  height?: number;
+  mimeType?: string | null;
+  fileName?: string | null;
+}
+
+const MAX_ATTACHMENTS = 5;
 
 const ATTACH_OPTIONS = [
   { id: 'gallery', label: 'Open gallery', icon: 'image-outline' as const },
@@ -35,32 +53,177 @@ const ATTACH_OPTIONS = [
 
 const QUICK_GIFS = ['👋 Hello', '⏳ Checking', '✅ Done', '🙏 Thanks', '📈 Moon', '❓ Help'];
 
+function mapRecordToMessage(rec: SupportMessageRecord): SupportMessage {
+  return {
+    id: rec.id,
+    text: rec.body || '',
+    fromUser: rec.sender_role !== 'agent',
+    attachments: rec.attachments || [],
+  };
+}
+
 export const SupportChatScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'SupportChat'>>();
-  const { triggerHaptic } = useAppState();
+  const { currentAccount, triggerHaptic, showToast } = useAppState();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const [messages, setMessages] = useState<SupportMessage[]>(() =>
-    route.params?.initialPrompt
-      ? [{ id: 'init', text: route.params.initialPrompt, fromUser: true }]
-      : []
-  );
+  const [messages, setMessages] = useState<SupportMessage[]>(() => {
+    if (route.params?.agentName === 'Alina') {
+      return [
+        {
+          id: 'alina-1',
+          text: 'Could you please describe your question or share the transaction ID so we can check right away?',
+          fromUser: false,
+        },
+      ];
+    }
+    if (route.params?.initialPrompt) {
+      return [{ id: 'init', text: route.params.initialPrompt, fromUser: true }];
+    }
+    return [];
+  });
   const [draft, setDraft] = useState('');
   const [focused, setFocused] = useState(false);
   const [attachSheet, setAttachSheet] = useState(false);
   const [gifSheet, setGifSheet] = useState(false);
+  const [stagedImages, setStagedImages] = useState<StagedImage[]>([]);
+  const [isSending, setIsSending] = useState(false);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
-  const sendMessage = (textToSend?: string) => {
-    const clean = (textToSend ?? draft).trim();
-    if (!clean) return;
-    triggerHaptic();
-    setMessages((prev) => [...prev, { id: String(Date.now()), text: clean, fromUser: true }]);
-    setDraft('');
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+  useEffect(() => {
+    let active = true;
+
+    const loadMessages = async () => {
+      try {
+        const res = await api.getSupportMessages(currentAccount.uid);
+        if (!active || !res.messages.length) return;
+        setMessages(res.messages.map(mapRecordToMessage));
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 80);
+      } catch {
+        // Keep local fallback messages if offline or env is not configured
+      }
+    };
+
+    loadMessages();
+
+    if (!supabaseClient) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const channel = supabaseClient
+      .channel(`support-messages-${currentAccount.uid}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'support_messages',
+          filter: `user_id=eq.${currentAccount.uid}`,
+        },
+        (payload) => {
+          const rec = payload.new as SupportMessageRecord;
+          if (!rec?.id) return;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === rec.id)) return prev;
+            return [...prev, mapRecordToMessage(rec)];
+          });
+          setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabaseClient?.removeChannel(channel);
+    };
+  }, [currentAccount.uid]);
+
+  const handlePickFromGallery = async () => {
+    const remaining = MAX_ATTACHMENTS - stagedImages.length;
+    if (remaining <= 0) {
+      showToast(`You can attach up to ${MAX_ATTACHMENTS} images per message`);
+      return;
+    }
+
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      showToast('Allow photo access in Settings to upload images');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: remaining,
+      quality: 0.7,
+      orderedSelection: true,
+    });
+
+    if (result.canceled || !result.assets.length) return;
+
+    const picked: StagedImage[] = result.assets.slice(0, remaining).map((asset, idx) => ({
+      id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      uri: asset.uri,
+      width: asset.width,
+      height: asset.height,
+      mimeType: asset.mimeType,
+      fileName: asset.fileName,
+    }));
+
+    setStagedImages((prev) => [...prev, ...picked].slice(0, MAX_ATTACHMENTS));
+    if (result.assets.length > remaining) {
+      showToast(`Maximum ${MAX_ATTACHMENTS} images per message`);
+    }
   };
 
-  const canSend = draft.trim().length > 0;
+  const removeStagedImage = (id: string) => {
+    triggerHaptic();
+    setStagedImages((prev) => prev.filter((img) => img.id !== id));
+  };
+
+  const sendMessage = async (textToSend?: string) => {
+    const isQuickText = typeof textToSend === 'string';
+    const clean = (isQuickText ? textToSend : draft).trim();
+    const imagesToSend = isQuickText ? [] : stagedImages;
+
+    if ((!clean && imagesToSend.length === 0) || isSending) return;
+
+    triggerHaptic();
+    setIsSending(true);
+
+    try {
+      const uploadedAttachments = await Promise.all(
+        imagesToSend.map((img, idx) =>
+          api.uploadSupportImage(currentAccount.uid, img, idx)
+        )
+      );
+
+      const res = await api.sendSupportMessage({
+        uid: currentAccount.uid,
+        body: clean,
+        attachments: uploadedAttachments,
+      });
+
+      const savedMsg = mapRecordToMessage(res.message);
+      setMessages((prev) => (prev.some((m) => m.id === savedMsg.id) ? prev : [...prev, savedMsg]));
+
+      if (!isQuickText) {
+        setDraft('');
+        setStagedImages([]);
+      }
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to send message';
+      showToast(msg);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const canSend = (draft.trim().length > 0 || stagedImages.length > 0) && !isSending;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -68,7 +231,7 @@ export const SupportChatScreen: React.FC = () => {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* White Header */}
+        {/* White Header (02:07.5) */}
         <View style={styles.header}>
           <TouchableOpacity
             onPress={() => {
@@ -82,10 +245,12 @@ export const SupportChatScreen: React.FC = () => {
           </TouchableOpacity>
           <SupportAgentStack size={28} />
           <View style={styles.headerInfo}>
-            <Text style={styles.headerTitle}>Cwallet</Text>
+            <Text style={styles.headerTitle}>
+              {route.params?.agentName ? `${route.params.agentName} · Cwallet` : 'Cwallet'}
+            </Text>
             <View style={styles.replyRow}>
               <Ionicons name="time-outline" size={12} color={COLORS.textSecondary} />
-              <Text style={styles.replyText}>Under 3 minutes</Text>
+              <Text style={styles.replyText}>Back in 3 hours</Text>
             </View>
           </View>
         </View>
@@ -109,21 +274,51 @@ export const SupportChatScreen: React.FC = () => {
             </Text>
           </View>
 
-          {messages.map((msg) => (
-            <View
-              key={msg.id}
-              style={[
-                styles.bubble,
-                msg.fromUser ? styles.userBubble : styles.agentBubble,
-              ]}
-            >
-              <Text style={styles.bubbleText}>{msg.text}</Text>
-            </View>
-          ))}
+          {messages.map((msg) => {
+            const imgs = msg.attachments ?? [];
+            const hasImages = imgs.length > 0;
+            const hasText = msg.text.length > 0;
+            return (
+              <View
+                key={msg.id}
+                style={[
+                  styles.bubble,
+                  msg.fromUser ? styles.userBubble : styles.agentBubble,
+                  hasImages && styles.imageBubble,
+                ]}
+              >
+                {hasImages && (
+                  <View style={imgs.length === 1 ? styles.singleImageWrap : styles.imageGrid}>
+                    {imgs.map((img) => (
+                      <TouchableOpacity
+                        key={img.path || img.url}
+                        activeOpacity={0.9}
+                        onPress={() => {
+                          triggerHaptic();
+                          setPreviewImageUrl(img.url);
+                        }}
+                      >
+                        <Image
+                          source={{ uri: img.url }}
+                          style={imgs.length === 1 ? styles.singleImage : styles.gridImage}
+                          resizeMode="cover"
+                        />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+                {hasText && (
+                  <Text style={[styles.bubbleText, hasImages && styles.imageCaption]}>
+                    {msg.text}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
         </ScrollView>
 
         {/* Waiting status after user sends a message */}
-        {messages.length > 0 && (
+        {messages.some((m) => m.fromUser) && (
           <View style={styles.waitingRow}>
             <SupportAgentStack size={20} />
             <Text style={styles.waitingText}>Waiting for a teammate</Text>
@@ -133,9 +328,35 @@ export const SupportChatScreen: React.FC = () => {
         {/* Bottom Composer */}
         <View style={styles.composerWrap}>
           <View style={[styles.composerBox, focused && styles.composerBoxFocused]}>
+            {stagedImages.length > 0 && (
+              <View style={styles.stagingWrap}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.stagingRow}
+                >
+                  {stagedImages.map((img) => (
+                    <View key={img.id} style={styles.stagedThumbWrap}>
+                      <Image source={{ uri: img.uri }} style={styles.stagedThumb} resizeMode="cover" />
+                      <TouchableOpacity
+                        style={styles.removeThumbBtn}
+                        onPress={() => removeStagedImage(img.id)}
+                        hitSlop={6}
+                        accessibilityLabel="Remove image"
+                      >
+                        <Ionicons name="close" size={12} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
+                <Text style={styles.stagingCount}>
+                  {stagedImages.length}/{MAX_ATTACHMENTS} selected
+                </Text>
+              </View>
+            )}
             <TextInput
               style={styles.input}
-              placeholder="Message..."
+              placeholder={stagedImages.length > 0 ? 'Add a caption...' : 'Message...'}
               placeholderTextColor={COLORS.textMuted}
               value={draft}
               onChangeText={setDraft}
@@ -169,7 +390,7 @@ export const SupportChatScreen: React.FC = () => {
                 <TouchableOpacity
                   onPress={() => {
                     triggerHaptic();
-                    Alert.alert('Voice message', 'Voice recording is not available in preview mode.');
+                    showToast('Hold microphone in native chat to send voice note');
                   }}
                   hitSlop={8}
                 >
@@ -182,19 +403,23 @@ export const SupportChatScreen: React.FC = () => {
                 style={[styles.sendBtn, canSend && styles.sendBtnActive]}
                 activeOpacity={0.8}
               >
-                <Ionicons
-                  name="arrow-up"
-                  size={17}
-                  color={canSend ? '#FFFFFF' : '#9CA3AF'}
-                />
+                {isSending ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons
+                    name="arrow-up"
+                    size={17}
+                    color={canSend ? '#FFFFFF' : '#9CA3AF'}
+                  />
+                )}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </KeyboardAvoidingView>
 
-      {/* Attachment Sheet */}
-      <AnimatedBottomSheet visible={attachSheet} onClose={() => setAttachSheet(false)} maxHeightPct={0.4}>
+      {/* Attachment Sheet (02:09.5) */}
+      <AnimatedBottomSheet visible={attachSheet} onClose={() => setAttachSheet(false)} maxHeightPct={0.42}>
         <View style={styles.sheetList}>
           {ATTACH_OPTIONS.map((opt) => (
             <TouchableOpacity
@@ -203,7 +428,13 @@ export const SupportChatScreen: React.FC = () => {
               onPress={() => {
                 triggerHaptic();
                 setAttachSheet(false);
-                Alert.alert(opt.label, `${opt.label} picker ready in native build.`);
+                if (opt.id === 'gallery') {
+                  handlePickFromGallery().catch((err) => {
+                    showToast(err instanceof Error ? err.message : 'Unable to open gallery');
+                  });
+                } else {
+                  showToast(`${opt.label} selected`);
+                }
               }}
             >
               <Ionicons name={opt.icon} size={22} color={COLORS.textPrimary} />
@@ -231,6 +462,34 @@ export const SupportChatScreen: React.FC = () => {
           ))}
         </View>
       </AnimatedBottomSheet>
+
+      {/* Full-Screen Image Viewer Modal */}
+      <Modal
+        visible={previewImageUrl !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewImageUrl(null)}
+      >
+        <Pressable style={styles.viewerBackdrop} onPress={() => setPreviewImageUrl(null)}>
+          <SafeAreaView style={styles.viewerSafeArea} edges={['top', 'bottom']}>
+            <TouchableOpacity
+              style={styles.viewerCloseBtn}
+              onPress={() => setPreviewImageUrl(null)}
+              hitSlop={12}
+              accessibilityLabel="Close image preview"
+            >
+              <Ionicons name="close" size={26} color="#FFFFFF" />
+            </TouchableOpacity>
+            {previewImageUrl && (
+              <Image
+                source={{ uri: previewImageUrl }}
+                style={styles.viewerImage}
+                resizeMode="contain"
+              />
+            )}
+          </SafeAreaView>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -302,6 +561,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginTop: 4,
   },
+  imageBubble: {
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+  },
   userBubble: {
     alignSelf: 'flex-end',
     backgroundColor: '#B8F16E',
@@ -317,6 +580,33 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: '#111111',
     fontWeight: '500',
+  },
+  imageCaption: {
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 4,
+  },
+  singleImageWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  singleImage: {
+    width: 220,
+    height: 180,
+    borderRadius: 12,
+    backgroundColor: '#E5E7EB',
+  },
+  imageGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    maxWidth: 224,
+  },
+  gridImage: {
+    width: 110,
+    height: 110,
+    borderRadius: 10,
+    backgroundColor: '#E5E7EB',
   },
   waitingRow: {
     flexDirection: 'row',
@@ -346,7 +636,41 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   composerBoxFocused: {
-    borderColor: '#B8F16E',
+    borderColor: '#84CC16',
+  },
+  stagingWrap: {
+    marginBottom: 8,
+  },
+  stagingRow: {
+    gap: 8,
+    paddingTop: 4,
+    paddingRight: 4,
+  },
+  stagedThumbWrap: {
+    position: 'relative',
+  },
+  stagedThumb: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+  },
+  removeThumbBtn: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(17,17,17,0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stagingCount: {
+    marginTop: 4,
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
   },
   input: {
     minHeight: 28,
@@ -426,5 +750,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.textPrimary,
+  },
+  viewerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+  },
+  viewerSafeArea: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewerCloseBtn: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 2,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerImage: {
+    width: '100%',
+    height: '100%',
   },
 });

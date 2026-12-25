@@ -7,11 +7,13 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
 import { RootStackParamList } from '../navigation/types';
 import { useAppState } from '../context/AppStateContext';
+import { ServiceDuotoneIcon } from '../components/BrandIcons';
 
 const SECTIONS = [
   {
     title: 'On homepage',
     rightLabel: '7/7',
+    useDuotone: true,
     items: [
       { id: 'card', label: 'Card', icon: 'card-outline' as const },
       { id: 'savings', label: 'Savings', icon: 'cash-outline' as const },
@@ -41,7 +43,7 @@ const SECTIONS = [
       { id: 'giftcard', label: 'Gift card', icon: 'gift-outline' as const },
       { id: 'tipbox', label: 'Tip box', icon: 'heart-outline' as const },
       { id: 'luckybox', label: 'Luckybox', icon: 'cube-outline' as const },
-      { id: 'airdrop', label: 'Airdrop', icon: 'parachute-outline' as const },
+      { id: 'airdrop', label: 'Airdrop', icon: 'airplane-outline' as const },
     ],
   },
   {
@@ -79,30 +81,78 @@ const SECTIONS = [
 
 export const AllServicesScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { setTradeSubTab, openOAuthPrompt } = useAppState();
+  const { setTradeSubTab, openOAuthPrompt, triggerHaptic, showToast } = useAppState();
   const [search, setSearch] = useState('');
+  const [managing, setManaging] = useState(false);
 
-  const handlePress = (id: string) => {
+  const handlePress = (id: string, label: string) => {
+    triggerHaptic();
+    if (managing) {
+      showToast(`${label} pinned on homepage`);
+      return;
+    }
     switch (id) {
-      case 'card': navigation.navigate('CozyCard'); break;
-      case 'referral': navigation.navigate('ReferralCenter'); break;
-      case 'luckybox': navigation.navigate('Luckybox'); break;
-      case 'pay': navigation.navigate('Send'); break;
-      case 'receive': navigation.navigate('Receive'); break;
-      case 'buysell': navigation.navigate('BuySell'); break;
-      case 'addressbook': navigation.navigate('AddressBook'); break;
-      case 'swap': setTradeSubTab('Swap'); navigation.navigate('MainTabs', { screen: 'Trade' }); break;
-      case 'perps': setTradeSubTab('Perps'); navigation.navigate('MainTabs', { screen: 'Trade' }); break;
-      case 'memes': setTradeSubTab('Memes'); navigation.navigate('MainTabs', { screen: 'Trade' }); break;
-      case 'stocks': setTradeSubTab('Stocks'); navigation.navigate('MainTabs', { screen: 'Trade' }); break;
+      case 'card':
+        navigation.navigate('CozyCard');
+        break;
+      case 'referral':
+        navigation.navigate('ReferralCenter');
+        break;
+      case 'luckybox':
+        navigation.navigate('Luckybox');
+        break;
+      case 'pay':
+      case 'bulk':
+        navigation.navigate('Send');
+        break;
+      case 'receive':
+      case 'request':
+        navigation.navigate('Receive', id === 'request' ? { initialMode: 'Cwallet ID' } : undefined);
+        break;
+      case 'buysell':
+        navigation.navigate('BuySell');
+        break;
+      case 'addressbook':
+        navigation.navigate('AddressBook');
+        break;
+      case 'help':
+        navigation.navigate('SupportHelp');
+        break;
+      case 'swap':
+      case 'autobuy':
+        setTradeSubTab('Swap');
+        navigation.navigate('MainTabs', { screen: 'Trade' });
+        break;
+      case 'perps':
+        setTradeSubTab('Perps');
+        navigation.navigate('MainTabs', { screen: 'Trade' });
+        break;
+      case 'memes':
+        setTradeSubTab('Memes');
+        navigation.navigate('MainTabs', { screen: 'Trade' });
+        break;
+      case 'stocks':
+        setTradeSubTab('Stocks');
+        navigation.navigate('MainTabs', { screen: 'Trade' });
+        break;
+      case 'savings':
+      case 'launchpool':
+      case 'rewards':
+        navigation.navigate('MiniAppWebView', {
+          appId: id,
+          appName: label,
+          iconBg: '#16A34A',
+          iconLabel: '✦',
+        });
+        break;
       case 'topup':
         openOAuthPrompt({
           appId: 'topup',
           appName: 'Top-up',
           publisher: 'CozyWallet',
-          iconBg: '#8B5CF6',
+          iconBg: '#16A34A',
           iconFg: '#FFFFFF',
-          iconLabel: '📞',
+          iconLabel: '⚡',
         });
         break;
       case 'giftcard':
@@ -115,6 +165,13 @@ export const AllServicesScreen: React.FC = () => {
           iconLabel: '🎁',
         });
         break;
+      default:
+        navigation.navigate('MiniAppWebView', {
+          appId: id,
+          appName: label,
+          iconBg: '#111111',
+          iconLabel: label.slice(0, 2).toUpperCase(),
+        });
     }
   };
 
@@ -125,9 +182,17 @@ export const AllServicesScreen: React.FC = () => {
           <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>All services</Text>
-        <View style={styles.managePill}>
-          <Text style={styles.manageText}>Manage</Text>
-        </View>
+        <TouchableOpacity
+          style={[styles.managePill, managing && { backgroundColor: COLORS.bgDarkCard }]}
+          onPress={() => {
+            triggerHaptic();
+            setManaging((m) => !m);
+          }}
+        >
+          <Text style={[styles.manageText, managing && { color: '#FFFFFF' }]}>
+            {managing ? 'Done' : 'Manage'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.searchBar}>
@@ -143,7 +208,9 @@ export const AllServicesScreen: React.FC = () => {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {SECTIONS.map((sec) => {
-          const items = sec.items.filter((i) => i.label.toLowerCase().includes(search.toLowerCase()));
+          const items = sec.items.filter((i) =>
+            i.label.toLowerCase().includes(search.toLowerCase())
+          );
           if (items.length === 0) return null;
           return (
             <View key={sec.title} style={styles.sectionBlock}>
@@ -156,14 +223,16 @@ export const AllServicesScreen: React.FC = () => {
                   <TouchableOpacity
                     key={`${sec.title}-${item.id}-${idx}`}
                     style={styles.gridCell}
-                    onPress={() => handlePress(item.id)}
+                    onPress={() => handlePress(item.id, item.label)}
                   >
-                    <Ionicons
-                      name={item.icon === 'parachute-outline' ? 'airplane-outline' : item.icon}
-                      size={22}
-                      color={COLORS.textPrimary}
-                    />
-                    <Text style={styles.gridLabel} numberOfLines={1}>{item.label}</Text>
+                    {sec.useDuotone ? (
+                      <ServiceDuotoneIcon id={item.id} size={23} />
+                    ) : (
+                      <Ionicons name={item.icon} size={22} color={COLORS.textPrimary} />
+                    )}
+                    <Text style={styles.gridLabel} numberOfLines={1}>
+                      {item.label}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>

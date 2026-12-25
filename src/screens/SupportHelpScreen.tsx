@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert,
+  Animated,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,21 +15,21 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
 import { useAppState } from '../context/AppStateContext';
-import { CwalletLogoBadge } from '../components/BrandIcons';
+import { CcWalletBadge } from '../components/BrandIcons';
+import { ScreenSkeletonLoader, useBriefSkeleton } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
 
 const FAQ_ITEMS = [
   'Identity Verification (KYC)',
-  'How to Withdraw Crypto',
-  'My Withdrawal is Successful, but Not Received',
-  'How to Deposit via TRC20 / ERC20 / BSC',
-  'Security & Two-Factor Authentication (2FA)',
+  'How to Withdraw Crypto from Cwallet: Step-by-Step Guide',
+  "Why Hasn't My Deposit Arrived?",
+  'How to Deposit Crypto to Cwallet: A Step-by-Step Guide',
 ];
 
 const AGENT_AVATARS = [
-  { id: 'a1', bg: '#FDE68A', emoji: '👩' },
-  { id: 'a2', bg: '#FBCFE8', emoji: '🧑‍💻' },
-  { id: 'a3', bg: '#1F2937', emoji: '🎧' },
+  { id: 'a1', bg: '#BFDBFE', emoji: '🐰' },
+  { id: 'a2', bg: '#FDE68A', emoji: '👩' },
+  { id: 'a3', bg: '#FECACA', emoji: '🐱' },
 ];
 
 export const SupportAgentStack: React.FC<{ size?: number }> = ({ size = 28 }) => (
@@ -49,7 +49,27 @@ export const SupportAgentStack: React.FC<{ size?: number }> = ({ size = 28 }) =>
           },
         ]}
       >
-        <Text style={{ fontSize: Math.round(size * 0.5) }}>{a.emoji}</Text>
+        <Text style={{ fontSize: Math.round(size * 0.52) }}>{a.emoji}</Text>
+      </View>
+    ))}
+  </View>
+);
+
+const WatermarkTilePattern: React.FC = () => (
+  <View style={styles.watermarkLayer} pointerEvents="none">
+    {[0, 1, 2, 3, 4].map((row) => (
+      <View
+        key={row}
+        style={[
+          styles.watermarkRow,
+          { marginLeft: row % 2 === 0 ? -12 : 18 },
+        ]}
+      >
+        {[0, 1, 2, 3, 4, 5].map((col) => (
+          <View key={col} style={styles.watermarkItem}>
+            <CcWalletBadge size={26} />
+          </View>
+        ))}
       </View>
     ))}
   </View>
@@ -57,37 +77,72 @@ export const SupportAgentStack: React.FC<{ size?: number }> = ({ size = 28 }) =>
 
 export const SupportHelpScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { currentAccount, triggerHaptic } = useAppState();
+  const { currentAccount, triggerHaptic, showToast } = useAppState();
   const [query, setQuery] = useState('');
+  const loading = useBriefSkeleton(330, 'support-center');
+
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const stickyTitleOpacity = scrollY.interpolate({
+    inputRange: [42, 86],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   const filteredFaqs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return FAQ_ITEMS.slice(0, 3);
+    if (!q) return FAQ_ITEMS;
     return FAQ_ITEMS.filter((item) => item.toLowerCase().includes(q));
   }, [query]);
 
-  const handleOpenChat = () => {
+  const handleOpenChat = (agentName?: string) => {
     triggerHaptic();
-    navigation.navigate('SupportChat');
+    navigation.navigate('SupportChat', agentName ? { agentName } : undefined);
   };
 
   const handleExternal = (title: string) => {
     triggerHaptic();
-    Alert.alert(title, `Opening ${title}...`);
+    showToast(`Opening ${title}...`);
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.root} edges={['top']}>
+        <View style={styles.skeletonCloseRow}>
+          <View />
+          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={10}>
+            <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <ScreenSkeletonLoader variant="support" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <View style={styles.root}>
+      {/* Lime-green top glow + diagonal 'cc' wallet watermark pattern (02:04.0) */}
       <LinearGradient
-        colors={['#DFF99B', '#F0FDE0', '#FFFFFF']}
-        locations={[0, 0.34, 0.62]}
+        colors={['#C6F36A', '#E6FAC1', '#FFFFFF']}
+        locations={[0, 0.38, 0.68]}
         style={styles.topGlow}
-      />
+      >
+        <WatermarkTilePattern />
+      </LinearGradient>
 
       <SafeAreaView edges={['top']} style={styles.safeArea}>
-        {/* Header Bar */}
+        {/* Sticky Header Bar with Scroll-In Greeting (02:13.5–02:16.0) */}
         <View style={styles.headerRow}>
-          <CwalletLogoBadge size={34} />
+          <View style={styles.headerLeft}>
+            <CcWalletBadge size={28} />
+            <Animated.Text
+              numberOfLines={1}
+              style={[styles.stickyGreetingText, { opacity: stickyTitleOpacity }]}
+            >
+              Hi {currentAccount.email}
+            </Animated.Text>
+          </View>
+
           <View style={styles.headerRight}>
             <SupportAgentStack size={30} />
             <TouchableOpacity
@@ -103,10 +158,15 @@ export const SupportHelpScreen: React.FC = () => {
           </View>
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: true }
+          )}
         >
           {/* Greeting */}
           <View style={styles.greetingBlock}>
@@ -116,7 +176,7 @@ export const SupportHelpScreen: React.FC = () => {
 
           {/* Messages / Help Card */}
           <View style={styles.card}>
-            <TouchableOpacity style={styles.row} onPress={handleOpenChat} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.row} onPress={() => handleOpenChat()} activeOpacity={0.7}>
               <Text style={styles.rowText}>Messages</Text>
               <Ionicons name="chatbox-ellipses" size={18} color={COLORS.textPrimary} />
             </TouchableOpacity>
@@ -131,22 +191,57 @@ export const SupportHelpScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
 
+          {/* Recent Message Card — Alina (02:04.5) */}
+          <TouchableOpacity
+            style={[styles.card, styles.recentCard]}
+            activeOpacity={0.75}
+            onPress={() => handleOpenChat('Alina')}
+          >
+            <Text style={styles.recentCardHeading}>Recent message</Text>
+            <View style={styles.recentBodyRow}>
+              <View style={styles.alinaAvatar}>
+                <Text style={{ fontSize: 18 }}>👩</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <View style={styles.alinaTopRow}>
+                  <Text style={styles.alinaName}>Alina</Text>
+                  <Text style={styles.alinaTime}>7h</Text>
+                </View>
+                <Text style={styles.alinaPreview} numberOfLines={1}>
+                  Alina: Could you please describe ...
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
           {/* Send Us a Message Card */}
-          <TouchableOpacity style={[styles.card, styles.sendCard]} onPress={handleOpenChat} activeOpacity={0.75}>
+          <TouchableOpacity
+            style={[styles.card, styles.sendCard]}
+            onPress={() => handleOpenChat()}
+            activeOpacity={0.75}
+          >
             <View style={{ flex: 1 }}>
               <Text style={styles.sendTitle}>Send us a message</Text>
-              <Text style={styles.sendSub}>We typically reply in under 3 minutes</Text>
+              <Text style={styles.sendSub}>We'll be back online in 3 hours</Text>
             </View>
             <Ionicons name="send" size={17} color={COLORS.textPrimary} />
           </TouchableOpacity>
 
-          {/* Quick Links Card */}
+          {/* Standalone Help Center Card (02:04.5) */}
           <View style={styles.card}>
-            {[
-              'Help Center',
-              'Telegram Official Group',
-              'News Channel',
-            ].map((item, idx) => (
+            <TouchableOpacity
+              style={styles.row}
+              onPress={() => handleExternal('Help Center')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.rowText}>Help Center</Text>
+              <Ionicons name="open-outline" size={17} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Telegram & News Channel Card (02:04.5) */}
+          <View style={styles.card}>
+            {['Telegram Official Group', 'News Channel'].map((item, idx) => (
               <React.Fragment key={item}>
                 {idx > 0 && <View style={styles.divider} />}
                 <TouchableOpacity
@@ -161,13 +256,13 @@ export const SupportHelpScreen: React.FC = () => {
             ))}
           </View>
 
-          {/* Search for Help & FAQ Card */}
+          {/* Search for Help & FAQ Card (02:15.5) */}
           <View style={[styles.card, styles.searchCard]}>
             <View style={styles.searchBar}>
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search for help"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={COLORS.textPrimary}
                 value={query}
                 onChangeText={setQuery}
               />
@@ -195,7 +290,7 @@ export const SupportHelpScreen: React.FC = () => {
               )}
             </View>
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -203,12 +298,33 @@ export const SupportHelpScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#FFFFFF' },
+  skeletonCloseRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingTop: 12,
+  },
   topGlow: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     height: 360,
+    overflow: 'hidden',
+  },
+  watermarkLayer: {
+    ...StyleSheet.absoluteFill,
+    opacity: 0.06,
+    transform: [{ rotate: '-14deg' }],
+    paddingTop: 10,
+    gap: 24,
+  },
+  watermarkRow: {
+    flexDirection: 'row',
+    gap: 36,
+  },
+  watermarkItem: {
+    padding: 4,
   },
   safeArea: { flex: 1 },
   headerRow: {
@@ -217,7 +333,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingBottom: 14,
+    paddingBottom: 12,
+  },
+  headerLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingRight: 10,
+  },
+  stickyGreetingText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#111111',
+    flexShrink: 1,
   },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatarStack: { flexDirection: 'row', alignItems: 'center' },
@@ -245,9 +374,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   greetingTitle: {
-    fontSize: 27,
+    fontSize: 26,
     fontWeight: '800',
-    color: '#111111',
+    color: '#4D5E2A',
     letterSpacing: -0.4,
   },
   greetingSub: {
@@ -286,6 +415,47 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
     marginHorizontal: 16,
   },
+  recentCard: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  recentCardHeading: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 12,
+  },
+  recentBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  alinaAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FDE68A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alinaTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  alinaName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  alinaTime: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  alinaPreview: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
   sendCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -316,7 +486,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.textPrimary,
   },
   faqList: {

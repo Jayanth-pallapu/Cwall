@@ -4,21 +4,88 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { COLORS, RADII } from '../theme/tokens';
+import { COLORS } from '../theme/tokens';
+import { useAppState } from '../context/AppStateContext';
+import { ScreenSkeletonLoader, useBriefSkeleton } from '../components/Animations';
 import { RootStackParamList } from '../navigation/types';
-
-const CATEGORIES = [
-  { id: 'Announcement', title: 'Announcement', preview: 'Attention | SUI Network Maintenance ...', date: '07-27', color: '#2563EB', icon: 'megaphone' as const },
-  { id: 'Campaign', title: 'Campaign', preview: '💰 Lesson 03 is Live: Make Your Mone...', date: '08-05', color: '#22C55E', icon: 'rocket' as const },
-  { id: 'Trade', title: 'Trade', preview: '', date: '', color: '#EC4899', icon: 'bar-chart' as const },
-  { id: 'Transactions', title: 'Transactions', preview: 'Receive', date: '07-31', color: '#14B8A6', icon: 'swap-horizontal' as const },
-  { id: 'New Listings', title: 'New Listings', preview: '🚀 Cwallet Weekly Listing Roundup (Ju...', date: '07-31', color: '#F97316', icon: 'sparkles' as const },
-  { id: 'Account', title: 'Account', preview: 'Login from new IP', date: '12-01', color: '#84CC16', icon: 'person' as const },
-  { id: 'Settings', title: 'Settings', preview: '', date: '', color: '#71717A', icon: 'settings' as const },
-];
 
 export const NotificationsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { unreadNotificationsCount, clearAllUnreadNotifications, triggerHaptic } = useAppState();
+  const loading = useBriefSkeleton(340, 'notifications-hub');
+
+  const categories = [
+    {
+      id: 'Announcement',
+      title: 'Announcement',
+      preview: 'Attention | Zilliqa (ZIL) Network ...',
+      date: '07-24',
+      color: '#0284C7',
+      icon: 'megaphone-outline' as const,
+      badge: 0,
+      onPress: () => navigation.navigate('AnnouncementNotifications'),
+    },
+    {
+      id: 'Campaign',
+      title: 'Campaign',
+      preview: '🐙 $QUID Launchpool is Official...',
+      date: '08-07',
+      color: '#22C55E',
+      icon: 'rocket-outline' as const,
+      badge: 0,
+      onPress: () => navigation.navigate('CampaignNotifications'),
+    },
+    {
+      id: 'Trade',
+      title: 'Trade',
+      preview: '',
+      date: '',
+      color: '#EC4899',
+      icon: 'trending-up-outline' as const,
+      badge: 0,
+      onPress: () => navigation.navigate('TradeNotifications'),
+    },
+    {
+      id: 'Transactions',
+      title: 'Transactions',
+      preview: 'Send',
+      date: '12-22',
+      color: '#14B8A6',
+      icon: 'swap-horizontal-outline' as const,
+      badge: unreadNotificationsCount,
+      onPress: () => navigation.navigate('Transactions', { initialFilter: 'Transfer' }),
+    },
+    {
+      id: 'New Listings',
+      title: 'New Listings',
+      preview: '🚀 Cwallet Weekly Listing Roun...',
+      date: '08-07',
+      color: '#F97316',
+      icon: 'sparkles-outline' as const,
+      badge: 0,
+      onPress: () => navigation.navigate('NewListingsNotifications'),
+    },
+    {
+      id: 'Account',
+      title: 'Account',
+      preview: 'Login from new IP',
+      date: '12-01',
+      color: '#65A30D',
+      icon: 'person-outline' as const,
+      badge: 0,
+      onPress: () => navigation.navigate('AccountNotifications'),
+    },
+    {
+      id: 'Settings',
+      title: 'Settings',
+      preview: '',
+      date: '',
+      color: '#71717A',
+      icon: 'settings-outline' as const,
+      badge: 0,
+      onPress: () => navigation.navigate('PushNotifications'),
+    },
+  ];
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -26,38 +93,57 @@ export const NotificationsScreen: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
           <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <MaterialCommunityIcons name="broom" size={20} color={COLORS.textPrimary} />
+        <Text style={styles.headerTitle}>
+          {unreadNotificationsCount > 0
+            ? `Notifications (${unreadNotificationsCount})`
+            : 'Notifications'}
+        </Text>
+        <TouchableOpacity onPress={clearAllUnreadNotifications} hitSlop={8}>
+          <MaterialCommunityIcons name="broom" size={21} color={COLORS.textPrimary} />
+        </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {CATEGORIES.map((cat) => (
-          <TouchableOpacity
-            key={cat.id}
-            style={styles.row}
-            onPress={() => {
-              if (cat.id === 'Transactions') {
-                navigation.navigate('Transactions', { initialFilter: 'Transfer' });
-              }
-            }}
-          >
-            <View style={[styles.iconBox, { backgroundColor: cat.color }]}>
-              <Ionicons name={cat.icon} size={20} color="#FFFFFF" />
-            </View>
-            <View style={styles.body}>
-              <View style={styles.topRow}>
-                <Text style={styles.title}>{cat.title}</Text>
-                {!!cat.date && <Text style={styles.date}>{cat.date}</Text>}
+      {loading ? (
+        <ScreenSkeletonLoader variant="notifications" />
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {categories.map((cat) => (
+            <TouchableOpacity
+              key={cat.id}
+              style={styles.row}
+              activeOpacity={0.72}
+              onPress={() => {
+                triggerHaptic();
+                cat.onPress();
+              }}
+            >
+              <View style={[styles.iconBox, { backgroundColor: cat.color }]}>
+                <Ionicons name={cat.icon} size={22} color="#FFFFFF" />
               </View>
-              {!!cat.preview && (
-                <Text style={styles.preview} numberOfLines={1}>
-                  {cat.preview}
-                </Text>
-              )}
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+              <View style={styles.body}>
+                <View style={styles.topRow}>
+                  <Text style={styles.title}>{cat.title}</Text>
+                  {cat.badge > 0 ? (
+                    <View style={styles.limeBadge}>
+                      <Text style={styles.limeBadgeText}>{cat.badge}</Text>
+                    </View>
+                  ) : (
+                    !!cat.date && <Text style={styles.date}>{cat.date}</Text>
+                  )}
+                </View>
+                {(!!cat.preview || cat.badge > 0) && (
+                  <View style={styles.bottomRow}>
+                    <Text style={styles.preview} numberOfLines={1}>
+                      {cat.preview}
+                    </Text>
+                    {cat.badge > 0 && !!cat.date && <Text style={styles.date}>{cat.date}</Text>}
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 };
@@ -72,11 +158,37 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   headerTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textPrimary },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 13 },
-  iconBox: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, marginLeft: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 12 },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: { flex: 1, marginLeft: 13 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
+  bottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  title: { fontSize: 15.5, fontWeight: '700', color: COLORS.textPrimary },
   date: { fontSize: 12, color: COLORS.textMuted },
-  preview: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  preview: { flex: 1, fontSize: 12.5, color: COLORS.textSecondary, paddingRight: 10 },
+  limeBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#7ED321',
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  limeBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
 });

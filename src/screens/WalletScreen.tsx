@@ -14,20 +14,20 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, RADII } from '../theme/tokens';
 import { WATCHLIST_DATA } from '../data/mockData';
 import { useAppState } from '../context/AppStateContext';
-import { Sparkline7D, TokenBadge } from '../components/BrandIcons';
+import { ServiceDuotoneIcon, Sparkline7D, TokenBadge } from '../components/BrandIcons';
 import { RootStackParamList } from '../navigation/types';
 
 type MarketTab = 'Swap' | 'Perps' | 'Memes' | 'Stocks';
 
 const SERVICE_ITEMS = [
-  { id: 'card', label: 'Card', icon: 'card-outline' as const, badgeDot: false },
-  { id: 'savings', label: 'Savings', icon: 'cash-outline' as const, badgeDot: false },
-  { id: 'referral', label: 'Referral', icon: 'person-add-outline' as const, badgeDot: true },
-  { id: 'luckybox', label: 'Luckybox', icon: 'cube-outline' as const, badgeDot: false },
-  { id: 'rewards', label: 'Rewards Mall', icon: 'trophy-outline' as const, badgeDot: true },
-  { id: 'topup', label: 'Top-up', icon: 'phone-portrait-outline' as const, badgeDot: false },
-  { id: 'giftcard', label: 'Gift card', icon: 'gift-outline' as const, badgeDot: true },
-  { id: 'all', label: 'All', icon: 'grid-outline' as const, isMultiColor: true },
+  { id: 'card', label: 'Card' },
+  { id: 'savings', label: 'Savings' },
+  { id: 'referral', label: 'Referral' },
+  { id: 'luckybox', label: 'Luckybox' },
+  { id: 'rewards', label: 'Rewards Mall' },
+  { id: 'topup', label: 'Top-up' },
+  { id: 'giftcard', label: 'Gift card' },
+  { id: 'all', label: 'All' },
 ];
 
 export const WalletScreen: React.FC = () => {
@@ -57,9 +57,9 @@ export const WalletScreen: React.FC = () => {
           appId: 'topup',
           appName: 'Top-up',
           publisher: 'CozyWallet',
-          iconBg: '#8B5CF6',
+          iconBg: '#16A34A',
           iconFg: '#FFFFFF',
-          iconLabel: '📞',
+          iconLabel: '⚡',
         });
         break;
       case 'giftcard':
@@ -181,9 +181,14 @@ export const WalletScreen: React.FC = () => {
               navigation.navigate('Send');
             }}
           >
-            <View style={[styles.quickCircle, { backgroundColor: COLORS.accentLimeSoft }]}>
+            <LinearGradient
+              colors={['#E6F9AF', '#BEF264']}
+              start={{ x: 0.15, y: 0.1 }}
+              end={{ x: 0.85, y: 0.9 }}
+              style={styles.quickCircle}
+            >
               <Ionicons name="arrow-up-circle-outline" size={24} color={COLORS.textPrimary} />
-            </View>
+            </LinearGradient>
             <Text style={styles.quickLabel}>Pay/Send</Text>
           </TouchableOpacity>
 
@@ -228,7 +233,7 @@ export const WalletScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* 2x4 Service Grid */}
+        {/* 2x4 Duotone Service Grid */}
         <View style={styles.serviceGridCard}>
           {SERVICE_ITEMS.map((item) => (
             <TouchableOpacity
@@ -238,17 +243,7 @@ export const WalletScreen: React.FC = () => {
               onPress={() => handleServicePress(item.id)}
             >
               <View style={styles.serviceIconBox}>
-                {item.isMultiColor ? (
-                  <View style={styles.quadGrid}>
-                    <View style={[styles.quadDot, { backgroundColor: '#111111' }]} />
-                    <View style={[styles.quadDot, { backgroundColor: '#84CC16' }]} />
-                    <View style={[styles.quadDot, { backgroundColor: '#F59E0B' }]} />
-                    <View style={[styles.quadDot, { backgroundColor: '#0EA5E9' }]} />
-                  </View>
-                ) : (
-                  <Ionicons name={item.icon} size={22} color={COLORS.textPrimary} />
-                )}
-                {item.badgeDot && <View style={styles.limeAccentDot} />}
+                <ServiceDuotoneIcon id={item.id} size={24} />
               </View>
               <Text style={styles.serviceLabel} numberOfLines={1}>
                 {item.label}
@@ -316,9 +311,15 @@ export const WalletScreen: React.FC = () => {
           onPress={() => handleTokenPress(marketTab)}
         >
           <View style={styles.miniAvatarStack}>
-            <View style={[styles.miniDot, { backgroundColor: '#10B981' }]} />
-            <View style={[styles.miniDot, { backgroundColor: '#F59E0B', marginLeft: -6 }]} />
-            <View style={[styles.miniDot, { backgroundColor: '#3B82F6', marginLeft: -6 }]} />
+            <View style={styles.miniRing}>
+              <TokenBadge symbol="BTC" color="#F7931A" size={18} />
+            </View>
+            <View style={[styles.miniRing, { marginLeft: -6 }]}>
+              <TokenBadge symbol="ETH" color="#627EEA" size={18} />
+            </View>
+            <View style={[styles.miniRing, { marginLeft: -6 }]}>
+              <TokenBadge symbol="SOL" color="#141414" size={18} />
+            </View>
           </View>
           <Text style={styles.viewMoreText}>View more ›</Text>
         </TouchableOpacity>
@@ -508,27 +509,7 @@ const styles = StyleSheet.create({
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
-  limeAccentDot: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: COLORS.accentLimeBrand,
-  },
-  quadGrid: {
-    width: 20,
-    height: 20,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quadDot: { width: 8, height: 8, borderRadius: 4 },
   serviceLabel: { marginTop: 4, fontSize: 11, color: COLORS.textPrimary, fontWeight: '500' },
 
   marketTabsRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 22 },
@@ -579,7 +560,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   miniAvatarStack: { flexDirection: 'row', alignItems: 'center' },
-  miniDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: '#FFF' },
+  miniRing: {
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+  },
   viewMoreText: { fontSize: 12, color: COLORS.textSecondary, fontWeight: '500' },
 
   feedSection: { marginTop: 14 },

@@ -6,6 +6,7 @@ import Svg, {
   LinearGradient,
   Path,
   Polygon,
+  Rect,
   Stop,
 } from 'react-native-svg';
 
@@ -95,6 +96,17 @@ const BnbIcon: CryptoIconComponent = ({ size = 34 }) => (
   </Svg>
 );
 
+const OpBnbIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#181A20" />
+    <Path
+      d="M24.2 28.8L32 21l7.8 7.8 4.5-4.5L32 12 19.7 24.3l4.5 4.5zm-7.7-1.3L12 32l4.5 4.5L21 32l-4.5-4.5zm7.7 7.7L19.7 39.7 32 52l12.3-12.3-4.5-4.5L32 43l-7.8-7.8zm23.3-7.7L43 32l4.5 4.5L52 32l-4.5-4.5z"
+      fill="#F3BA2F"
+    />
+    <Polygon points="32,27.4 36.6,32 32,36.6 27.4,32" fill="#F3BA2F" />
+  </Svg>
+);
+
 const TrxIcon: CryptoIconComponent = ({ size = 34 }) => (
   <Svg width={size} height={size} viewBox="0 0 64 64">
     <Circle cx="32" cy="32" r="32" fill="#EF0027" />
@@ -156,18 +168,9 @@ const WldIcon: CryptoIconComponent = ({ size = 34 }) => (
 const PendleIcon: CryptoIconComponent = ({ size = 34 }) => (
   <Svg width={size} height={size} viewBox="0 0 64 64">
     <Circle cx="32" cy="32" r="32" fill="#162C5A" />
-    <Path
-      d="M37.5 14v18.6a8.8 8.8 0 1 1-4.8-1.4V14h4.8z"
-      fill="#76B7FF"
-    />
+    <Path d="M37.5 14v18.6a8.8 8.8 0 1 1-4.8-1.4V14h4.8z" fill="#76B7FF" />
     <Circle cx="28.7" cy="40" r="8.2" fill="#FFFFFF" />
-    <Path
-      d="M32 14a18 18 0 1 1-18 18"
-      fill="none"
-      stroke="#FFFFFF"
-      strokeWidth="3.6"
-      strokeLinecap="round"
-    />
+    <Path d="M32 14a18 18 0 1 1-18 18" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" />
   </Svg>
 );
 
@@ -181,20 +184,108 @@ const HypeIcon: CryptoIconComponent = ({ size = 34 }) => (
   </Svg>
 );
 
+/** SPYx red badge with white bar emblem (01:22.0) */
+const SpyxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#DC2626" />
+    <Rect x="14" y="18" width="36" height="28" rx="4" fill="#991B1B" />
+    <Rect x="14" y="25" width="36" height="14" fill="#FFFFFF" />
+  </Svg>
+);
+
+/** PUMPFUN tilted green-and-white 3D capsule pill icon (01:22.5) */
+const PumpfunIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <G transform="translate(32, 32) rotate(-42) translate(-32, -32)">
+      <Rect x="18" y="8" width="28" height="48" rx="14" fill="#FFFFFF" stroke="#064E3B" strokeWidth="3.2" />
+      <Path
+        d="M18 32 L46 32 L46 42 A14 14 0 0 1 18 42 Z"
+        fill="#34D399"
+        stroke="#064E3B"
+        strokeWidth="3.2"
+      />
+      <Path d="M24 16 L24 26" stroke="#D1FAE5" strokeWidth="3" strokeLinecap="round" />
+    </G>
+  </Svg>
+);
+
+const BaseIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#0052FF" />
+    <Path
+      d="M32 14a18 18 0 1 0 17.8 20.6H32v-5.2h17.8A18 18 0 0 0 32 14z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
+
+const ArbIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#213147" />
+    <Polygon points="32,10 51,21 51,43 32,54 13,43 13,21" fill="#28A0F0" />
+    <Path d="M29 21L19 42h6l10-21h-6zm9 0L28 42h6l10-21h-6z" fill="#FFFFFF" />
+  </Svg>
+);
+
+const OpIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#FF0420" />
+    <Circle cx="23" cy="32" r="7.5" fill="none" stroke="#FFFFFF" strokeWidth="4.2" />
+    <Path d="M36 40V24h7.5a5.2 5.2 0 0 1 0 10.4H36" fill="none" stroke="#FFFFFF" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+const AvaxIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#E84142" />
+    <Path d="M32 15L15 45h10l7-12.5L39 45h10L32 15z" fill="#FFFFFF" />
+  </Svg>
+);
+
+const ScrollIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#FFEEDA" />
+    <Rect x="21" y="20" width="22" height="24" rx="4" fill="#F59E0B" opacity={0.25} />
+    <Path d="M23 22h18v20H23z" stroke="#78350F" strokeWidth="3.5" fill="none" />
+    <Path d="M27 29h10M27 35h10" stroke="#78350F" strokeWidth="3" strokeLinecap="round" />
+  </Svg>
+);
+
+const LineaIcon: CryptoIconComponent = ({ size = 34 }) => (
+  <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Circle cx="32" cy="32" r="32" fill="#121212" />
+    <Path d="M23 20v24h18" fill="none" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+    <Circle cx="41" cy="20" r="4" fill="#FFFFFF" />
+  </Svg>
+);
+
 export const CRYPTO_ICON_MAP: Record<string, CryptoIconComponent> = {
   BTC: BtcIcon,
   ETH: EthIcon,
+  ERC20: EthIcon,
   USDT: UsdtIcon,
   USDC: UsdcIcon,
   SOL: SolIcon,
   BNB: BnbIcon,
+  BEP20: BnbIcon,
+  BSC: BnbIcon,
+  OPBNB: OpBnbIcon,
   TRX: TrxIcon,
+  TRC20: TrxIcon,
   DOGE: DogeIcon,
   BCH: BchIcon,
   ALGO: AlgoIcon,
   WLD: WldIcon,
   PENDLE: PendleIcon,
   HYPE: HypeIcon,
+  SPYX: SpyxIcon,
+  PUMPFUN: PumpfunIcon,
+  BASE: BaseIcon,
+  ARB: ArbIcon,
+  OP: OpIcon,
+  AVAX: AvaxIcon,
+  SCROLL: ScrollIcon,
+  LINEA: LineaIcon,
 };
 
 export function getCryptoIcon(symbol: string): CryptoIconComponent | undefined {
